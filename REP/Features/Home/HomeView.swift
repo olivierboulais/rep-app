@@ -121,7 +121,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 22) {
             Text("REP").font(AppFont.label(15)).padding(.horizontal, 4)
             ZStack(alignment: .bottomLeading) {
-                FootageFrame(label: "your clip goes here")
+                FootageFrame()
                 OverlayCanvas(scene: Self.sampleScene, time: 1)
                 Text("Make your training look as good as it feels.")
                     .font(AppFont.title(26))
