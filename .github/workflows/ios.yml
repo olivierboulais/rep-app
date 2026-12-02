@@ -51,12 +51,12 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" com.olivierboulais.rep
-          sleep 10
-          xcrun simctl io "$UDID" screenshot results/home.png
-          xcrun simctl openurl "$UDID" "rep://c?p=demo" || true
-          sleep 5
-          xcrun simctl io "$UDID" screenshot results/after-link.png
+          for screen in home challenges create editor received first-time; do
+            xcrun simctl terminate "$UDID" com.olivierboulais.rep 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.olivierboulais.rep -REPScreen "$screen"
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "results/$screen.png"
+          done
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "REP"' --style compact > results/app.log 2>&1 || true
 
       - name: Build a simulator app for the browser (Appetize)

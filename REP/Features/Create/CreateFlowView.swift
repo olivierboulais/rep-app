@@ -111,6 +111,17 @@ struct CreateFlowView: View {
             .disabled(isImporting)
             .onChange(of: pickerItem) { _, item in importClip(item) }
 
+            VStack(alignment: .leading, spacing: 10) {
+                Text("No clip handy? Try a sample").font(AppFont.label(15))
+                HStack(spacing: 8) {
+                    ForEach(SampleClip.allCases) { clip in
+                        Chip(title: clip.title, isSelected: false) { useSample(clip) }
+                            .disabled(isImporting)
+                    }
+                }
+            }
+            .padding(.top, 6)
+
             Text("Recording inside REP comes in a later build. For now, film with the Camera app and import here.")
                 .font(AppFont.caption(13)).foregroundStyle(Theme.textSecondary)
             if let importError {
@@ -319,16 +330,39 @@ struct CreateFlowView: View {
                 }
                 asset = try await store.media.adopt(movie.url)
                 try? FileManager.default.removeItem(at: movie.url)
-                if context.remix != nil {
-                    step = .numbers
-                } else if context.challenge != nil {
-                    step = .template
-                } else {
-                    step = .mode
-                }
+                advanceAfterImport()
             } catch {
                 importError = "Couldn't import that clip. \(error.localizedDescription)"
             }
+        }
+    }
+
+    /// Uses one of the bundled sample clips instead of a video from Photos.
+    private func useSample(_ clip: SampleClip) {
+        isImporting = true
+        importError = nil
+        Task {
+            defer { isImporting = false }
+            do {
+                asset = try await store.importSample(clip)
+                if context.challenge == nil && context.remix == nil {
+                    exercise = clip.title
+                    if clip != .deadhang { result = Double(clip.repMarks.count) }
+                }
+                advanceAfterImport()
+            } catch {
+                importError = "Couldn't load the sample clip."
+            }
+        }
+    }
+
+    private func advanceAfterImport() {
+        if context.remix != nil {
+            step = .numbers
+        } else if context.challenge != nil {
+            step = .template
+        } else {
+            step = .mode
         }
     }
 

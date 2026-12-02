@@ -57,6 +57,8 @@ final class ProjectStore {
     private(set) var attempts: [ChallengeAttempt] = []
     /// A challenge opened from a link, waiting to be shown.
     var incomingChallenge: ChallengePayload?
+    /// A challenge someone sent, shown on Home until answered.
+    private(set) var waitingChallenge: ChallengePayload?
 
     let media = MediaLibrary()
     private let fileURL: URL
@@ -66,6 +68,7 @@ final class ProjectStore {
         var projects: [Project]
         var templates: [Template]
         var attempts: [ChallengeAttempt]
+        var waitingChallenge: ChallengePayload?
     }
 
     init() {
@@ -131,11 +134,59 @@ final class ProjectStore {
         projects = snapshot.projects
         templates = snapshot.templates
         attempts = snapshot.attempts
+        waitingChallenge = snapshot.waitingChallenge
     }
 
     private func persist() {
-        let snapshot = Snapshot(projects: projects, templates: templates, attempts: attempts)
+        let snapshot = Snapshot(projects: projects, templates: templates, attempts: attempts, waitingChallenge: waitingChallenge)
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+// MARK: Demo content
+
+extension ProjectStore {
+    /// Adds sample projects, a personal record and a waiting challenge,
+    /// once, on first launch. Nothing here is presented as a real result.
+    func seedDemoContentIfNeeded() async {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: DemoContent.seededKey), projects.isEmpty else { return }
+        defaults.set(true, forKey: DemoContent.seededKey)
+        await loadDemoContent()
+    }
+
+    /// Replaces everything with the demo content.
+    func loadDemoContent() async {
+        clearAll()
+        var media: [SampleClip: MediaAsset] = [:]
+        for clip in SampleClip.allCases {
+            if let asset = try? await importSample(clip) { media[clip] = asset }
+        }
+        projects = DemoContent.projects(with: media)
+        attempts = DemoContent.attempts(projects: projects)
+        waitingChallenge = ChallengePayload.demo
+        persist()
+    }
+
+    /// Deletes every project, clip, template, result and challenge.
+    func clearAll() {
+        for project in projects { if let file = project.media?.fileName { media.delete(file) } }
+        projects = []
+        templates = []
+        attempts = []
+        waitingChallenge = nil
+        persist()
+    }
+
+    /// Copies a bundled sample clip into the media folder.
+    func importSample(_ clip: SampleClip) async throws -> MediaAsset {
+        guard let url = clip.bundleURL else { throw CocoaError(.fileNoSuchFile) }
+        return try await media.adopt(url)
+    }
+
+    func dismissWaitingChallenge() {
+        waitingChallenge = nil
+        persist()
     }
 }

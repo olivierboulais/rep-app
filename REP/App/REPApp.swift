@@ -12,12 +12,32 @@ struct REPApp: App {
                 .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(Theme.lime)
+                .task {
+                    await store.seedDemoContentIfNeeded()
+                    openLaunchScreen()
+                }
                 .onOpenURL { url in
                     // Challenge links. Untrusted input: decoded and validated by the codec.
                     if let payload = try? ChallengeLinkCodec.decode(url) {
                         store.incomingChallenge = payload
                     }
                 }
+        }
+    }
+}
+
+extension REPApp {
+    /// Lets automated screenshots open a given screen:
+    /// `simctl launch <device> <bundle> -REPScreen editor`.
+    @MainActor
+    func openLaunchScreen() {
+        switch UserDefaults.standard.string(forKey: "REPScreen") {
+        case "challenges": router.tab = .challenges
+        case "create": router.startCreate()
+        case "editor": router.editingProjectID = store.recentProjects.first?.id
+        case "received": store.incomingChallenge = store.waitingChallenge ?? ChallengePayload.demo
+        case "first-time": store.clearAll()
+        default: break
         }
     }
 }
