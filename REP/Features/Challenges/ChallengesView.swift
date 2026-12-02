@@ -27,7 +27,9 @@ struct ChallengesView: View {
                 NavigationLink(value: Challenge.featured) {
                     ZStack(alignment: .bottomLeading) {
                         FootageFrame()
-                        OverlayCanvas(scene: previewScene(Challenge.featured, value: Challenge.featured.suggestedTarget), time: 1)
+                        StatLockup(display: lockup(Challenge.featured, value: Challenge.featured.suggestedTarget), size: 88)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(20)
                         HStack(alignment: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("This week").font(AppFont.caption(12)).foregroundStyle(Theme.lime)
@@ -48,9 +50,10 @@ struct ChallengesView: View {
                     ForEach(filtered) { challenge in
                         NavigationLink(value: challenge) {
                             VStack(alignment: .leading, spacing: 8) {
-                                ZStack {
+                                ZStack(alignment: .bottomLeading) {
                                     FootageFrame()
-                                    OverlayCanvas(scene: previewScene(challenge, value: challenge.suggestedTarget), time: 1)
+                                    StatLockup(display: lockup(challenge, value: challenge.suggestedTarget), size: 64)
+                                        .padding(14)
                                 }
                                 .frame(height: 170)
                                 .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -88,6 +91,18 @@ struct ChallengesView: View {
 }
 
 /// Editorial lockup preview for a challenge card.
+/// Big-number lockup for a challenge card: target, unit, exercise.
+func lockup(_ challenge: Challenge, value: Double) -> WidgetDisplay {
+    let unit: String
+    switch challenge.metric {
+    case .reps: unit = "REPS"
+    case .duration: unit = "SEC"
+    case .weight: unit = "KG"
+    }
+    return WidgetDisplay(primary: WidgetEvaluator.number(value), secondary: unit,
+                         label: challenge.exercise, progress: nil)
+}
+
 func previewScene(_ challenge: Challenge, value: Double) -> OverlayScene {
     var layer = WidgetLayer(kind: .repCounter)
     layer.data.manualValue = value
@@ -109,7 +124,9 @@ struct ChallengeDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             ZStack(alignment: .topLeading) {
                 FootageFrame()
-                OverlayCanvas(scene: previewScene(challenge, value: target), time: 1)
+                StatLockup(display: lockup(challenge, value: target), size: 110)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(20)
                 IconCircleButton(systemImage: "chevron.left", accessibilityLabel: "Back", fill: Theme.deepest.opacity(0.6)) { dismiss() }
                     .padding(16)
             }
@@ -190,6 +207,8 @@ struct ReceivedChallengeView: View {
                     FootageFrame(label: "their clip stays on their phone")
                     OverlayCanvas(scene: OverlayScene(layers: payload.layers, collection: payload.collection,
                                                       accent: payload.accent, duration: 0), time: 1_000)
+                        .aspectRatio(9.0 / 16.0, contentMode: .fit)
+                        .background(Theme.frame)
                     HStack {
                         IconCircleButton(systemImage: "xmark", accessibilityLabel: "Close", fill: Theme.deepest.opacity(0.6)) { dismiss() }
                         Spacer()

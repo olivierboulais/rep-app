@@ -119,13 +119,13 @@ struct ClipThumbnail: View {
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            Theme.frame
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+        Theme.frame
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
             }
-        }
-        .clipped()
+            .clipped()
         .task(id: url) {
             guard let url else { return }
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
