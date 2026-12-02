@@ -59,6 +59,18 @@ jobs:
           xcrun simctl io "$UDID" screenshot results/after-link.png
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "REP"' --style compact > results/app.log 2>&1 || true
 
+      - name: Build a simulator app for the browser (Appetize)
+        if: success()
+        run: |
+          xcodebuild build -project REP.xcodeproj -scheme REP -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build-sim ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO > results/sim-build.log 2>&1 || (tail -40 results/sim-build.log; exit 1)
+          APP=$(find build-sim/Build/Products -name "REP.app" -path "*Release-iphonesimulator*" | head -1)
+          lipo -info "$APP/REP"
+          (cd "$(dirname "$APP")" && ditto -c -k --keepParent REP.app "$GITHUB_WORKSPACE/results/REP-simulator.zip")
+          ls -la results/REP-simulator.zip
+          rm -f results/sim-build.log
+
       - name: Publish results to the ci-results branch
         if: always()
         run: |
@@ -67,7 +79,7 @@ jobs:
           git config user.email "rep-ci@users.noreply.github.com"
           git checkout --orphan ci-results
           git rm -rfq . > /dev/null
-          rm -rf ./* build results
+          rm -rf ./* build build-sim results
           cp -R /tmp/out/. .
           echo "${{ github.sha }}" > commit.txt
           tail -c 400000 xcodebuild.log > xcodebuild.tail.log 2>/dev/null || true
