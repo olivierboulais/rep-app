@@ -1,0 +1,77 @@
+name: iOS build and tests
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch fonts
+        run: |
+          if ls REP/Resources/Fonts/*.ttf >/dev/null 2>&1; then echo "Fonts already in repo"; exit 0; fi
+          pip3 install --break-system-packages fonttools || pip3 install fonttools
+          python3 ci/fetch_fonts.py
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run unit tests
+        id: test
+        run: |
+          mkdir -p results
+          set +e
+          xcodebuild test -project REP.xcodeproj -scheme REP \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > results/xcodebuild.log 2>&1
+          STATUS=$?
+          grep -E "error:|\*\* (BUILD|TEST) |Test Case .*(passed|failed)|Executed [0-9]+ test" results/xcodebuild.log | sort -u > results/summary.txt
+          echo "exit=$STATUS" >> results/summary.txt
+          xcodebuild -version >> results/summary.txt
+          cat results/summary.txt
+          exit $STATUS
+
+      - name: Launch app and take screenshots
+        if: success()
+        run: |
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(find build/Build/Products -name "REP.app" -path "*iphonesimulator*" | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.example.rep
+          sleep 10
+          xcrun simctl io "$UDID" screenshot results/home.png
+          xcrun simctl openurl "$UDID" "rep://c?p=demo" || true
+          sleep 5
+          xcrun simctl io "$UDID" screenshot results/after-link.png
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "REP"' --style compact > results/app.log 2>&1 || true
+
+      - name: Publish results to the ci-results branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp -R results/. /tmp/out/ 2>/dev/null || true
+          git config user.name "rep-ci"
+          git config user.email "rep-ci@users.noreply.github.com"
+          git checkout --orphan ci-results
+          git rm -rfq . > /dev/null
+          rm -rf ./* build results
+          cp -R /tmp/out/. .
+          echo "${{ github.sha }}" > commit.txt
+          tail -c 400000 xcodebuild.log > xcodebuild.tail.log 2>/dev/null || true
+          rm -f xcodebuild.log
+          git add -A
+          git commit -qm "Results for ${{ github.sha }}"
+          git push -f origin ci-results
