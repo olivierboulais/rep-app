@@ -122,8 +122,6 @@ struct CreateFlowView: View {
             }
             .padding(.top, 6)
 
-            Text("Recording inside REP comes in a later build. For now, film with the Camera app and import here.")
-                .font(AppFont.caption(13)).foregroundStyle(Theme.textSecondary)
             if let importError {
                 Text(importError).font(AppFont.caption(13)).foregroundStyle(.orange)
             }

@@ -45,6 +45,9 @@ enum WidgetEvaluator {
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    /// Shown where a result hasn't been entered yet.
+    static let placeholder = "–"
+
     static func number(_ value: Double) -> String {
         value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
     }
@@ -55,7 +58,12 @@ enum WidgetEvaluator {
         case .repCounter, .challengeCard:
             let value: Double
             if data.repMarks.isEmpty {
-                value = data.manualValue ?? 0
+                // No marks and nothing typed yet: show a dash, never a made-up number.
+                guard let manual = data.manualValue else {
+                    return WidgetDisplay(primary: placeholder, secondary: data.target.map { "/\($0)" },
+                                         label: data.label, progress: data.target == nil ? nil : 0)
+                }
+                value = manual
             } else {
                 value = Double(repCount(marks: data.repMarks, at: time))
             }
@@ -75,7 +83,7 @@ enum WidgetEvaluator {
             return WidgetDisplay(primary: clock(elapsed), secondary: nil, label: data.label, progress: nil)
 
         case .weight:
-            return WidgetDisplay(primary: number(data.manualValue ?? 0), secondary: data.unit.isEmpty ? nil : data.unit.uppercased(),
+            return WidgetDisplay(primary: data.manualValue.map(number) ?? placeholder, secondary: data.unit.isEmpty ? nil : data.unit.uppercased(),
                                  label: data.label, progress: nil)
 
         case .text:

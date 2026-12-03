@@ -33,39 +33,14 @@ struct HomeView: View {
 
             heroCard
 
-            if let waiting = store.waitingChallenge {
-                challengeRow(waiting)
-            }
-
-            if let record = store.latestRecord {
-                HStack(alignment: .lastTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(record.challenge.title) · new PR").font(AppFont.caption(13)).foregroundStyle(Theme.textSecondary)
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("\(WidgetEvaluator.number(record.result)) \(record.challenge.metric.unitLabel)").font(AppFont.number(32))
-                            if let gain = record.gain, gain > 0 {
-                                Text("+\(WidgetEvaluator.number(gain)) \(record.challenge.metric.unitLabel)")
-                                    .font(AppFont.label(16)).foregroundStyle(Theme.lime)
-                            }
-                        }
-                    }
-                    Spacer()
-                    Button("Make a PR video") {
-                        router.startCreate(CreateContext(challenge: record.challenge, target: record.result))
-                    }
-                    .font(AppFont.label(14)).foregroundStyle(.white)
-                }
-                .padding(.horizontal, 4)
-                .padding(.top, 14)
-                .overlay(alignment: .top) { Rectangle().fill(Theme.card).frame(height: 1) }
-            }
+            sampleRow
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Recent").font(AppFont.label(15)).padding(.horizontal, 4)
+                Text("Your drafts").font(AppFont.label(15)).padding(.horizontal, 4)
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
                         ForEach(store.recentProjects) { project in
-                            Button { router.editingProjectID = project.id } label: {
+                            Button { router.open(project) } label: {
                                 ZStack(alignment: .bottomLeading) {
                                     ClipThumbnail(url: project.media.map { store.media.url(for: $0.fileName) })
                                     if let display = Self.headline(for: project) {
@@ -81,40 +56,64 @@ struct HomeView: View {
                 }
                 .scrollIndicators(.hidden)
             }
+
+            if let waiting = store.waitingChallenge {
+                challengeRow(waiting)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 12)
     }
 
-    private var heroCard: some View {
-        Button { router.startCreate() } label: {
-            ZStack(alignment: .bottomLeading) {
-                if let last = store.recentProjects.first {
-                    ClipThumbnail(url: last.media.map { store.media.url(for: $0.fileName) })
-                        .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
-                    Text("YOUR LAST CLIP").font(AppFont.caption(10)).foregroundStyle(Color(hex: 0x7A7B82))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(20)
-                    if let display = Self.headline(for: last) {
-                        StatLockup(display: display, size: 120)
-                            .padding(.leading, 20).padding(.bottom, 96)
-                    }
-                } else {
-                    FootageFrame()
+    /// Secondary action: a bundled clip with numbers that match it.
+    private var sampleRow: some View {
+        Button { trySample() } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "play.rectangle").foregroundStyle(Theme.lime)
+                    .frame(width: 52, height: 52).background(Theme.card, in: Circle())
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Try a sample").font(AppFont.label(16))
+                    Text("Push-ups · 16 s clip, no footage needed").font(AppFont.caption(13)).foregroundStyle(Theme.textSecondary)
                 }
-                HStack(spacing: 8) {
-                    Image(systemName: "plus").font(.system(size: 17, weight: .semibold))
-                    Text("New video").font(AppFont.label(16))
-                }
-                .foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity)
-                .frame(height: 56)
-                .background(Theme.lime, in: Capsule())
-                .padding(16)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
             }
-            .frame(height: 300)
-            .clipShape(RoundedRectangle(cornerRadius: 32))
+            .foregroundStyle(.white)
         }
-        .buttonStyle(PressStyle())
+        .accessibilityHint("Opens a sample clip in the preview")
+    }
+
+    private func trySample() {
+        Task {
+            if let project = try? await store.createSampleDraft() { router.quickDraftID = project.id }
+        }
+    }
+
+    private var heroCard: some View {
+        ZStack(alignment: .bottomLeading) {
+            if let last = store.recentProjects.first {
+                Button { router.open(last) } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        ClipThumbnail(url: last.media.map { store.media.url(for: $0.fileName) })
+                            .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
+                        Text("YOUR LAST CLIP").font(AppFont.caption(10)).foregroundStyle(Color(hex: 0x7A7B82))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(20)
+                        if let display = Self.headline(for: last) {
+                            StatLockup(display: display, size: 120)
+                                .padding(.leading, 20).padding(.bottom, 96)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(last.name)")
+            } else {
+                FootageFrame()
+            }
+            PillButton(title: "Import video", systemImage: "plus") { router.startCreate() }
+                .padding(16)
+        }
+        .frame(height: 300)
+        .clipShape(RoundedRectangle(cornerRadius: 32))
     }
 
     private func challengeRow(_ payload: ChallengePayload) -> some View {
@@ -178,23 +177,9 @@ struct HomeView: View {
             .frame(height: 420)
             .clipShape(RoundedRectangle(cornerRadius: 32))
 
-            PillButton(title: "Make your first video") { router.startCreate() }
+            PillButton(title: "Import video", systemImage: "plus") { router.startCreate() }
 
-            Button {
-                router.tab = .challenges
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "flag").foregroundStyle(Theme.lime)
-                        .frame(width: 52, height: 52).background(Theme.card, in: Circle())
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("No clip yet? Try a challenge").font(AppFont.label(16))
-                        Text("\(Challenge.featured.title) · sample clips included").font(AppFont.caption(13)).foregroundStyle(Theme.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(Theme.textSecondary)
-                }
-                .foregroundStyle(.white)
-            }
+            sampleRow
 
             Text("No account needed. Everything stays on your phone.")
                 .font(AppFont.caption(12)).foregroundStyle(Theme.textSecondary)

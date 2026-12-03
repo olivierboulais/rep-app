@@ -13,7 +13,6 @@ struct REPApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.lime)
                 .task {
-                    await store.seedDemoContentIfNeeded()
                     openLaunchScreen()
                 }
                 .onOpenURL { url in
@@ -33,10 +32,15 @@ extension REPApp {
     func openLaunchScreen() {
         switch UserDefaults.standard.string(forKey: "REPScreen") {
         case "challenges": router.tab = .challenges
-        case "create": router.startCreate()
-        case "editor": router.editingProjectID = store.recentProjects.first?.id
+        case "create", "import": router.startCreate()
+        case "editor": router.editingProjectID = store.recentProjects.first { $0.quick == nil }?.id
+        case "preview-sample", "share-sample":
+            Task {
+                if let project = try? await store.createSampleDraft() { router.quickDraftID = project.id }
+            }
         case "received": store.incomingChallenge = store.waitingChallenge ?? ChallengePayload.demo
         case "first-time": store.clearAll()
+        case "demo": Task { await store.loadDemoContent() }
         default: break
         }
     }
@@ -55,8 +59,26 @@ final class AppRouter {
     var editingProjectID: UUID?
     /// Project being exported.
     var exportingProjectID: UUID?
+    /// Opens the Photos picker for a new video.
+    var importRequested = false
+    /// Draft open in the first-video preview.
+    var quickDraftID: UUID?
 
-    func startCreate(_ context: CreateContext = CreateContext()) { createContext = context }
+    /// A plain new video goes straight to the Photos picker. Challenges and
+    /// remixes keep their own flow.
+    func startCreate(_ context: CreateContext = CreateContext()) {
+        if context.challenge == nil && context.remix == nil {
+            importRequested = true
+        } else {
+            createContext = context
+        }
+    }
+
+    /// Opens a draft where it was made: the preview for first-video drafts,
+    /// Studio for everything else.
+    func open(_ project: Project) {
+        if project.quick != nil { quickDraftID = project.id } else { editingProjectID = project.id }
+    }
 }
 
 /// What the create flow starts from: nothing, a challenge, or someone else's challenge to remix.

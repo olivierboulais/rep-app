@@ -1,8 +1,13 @@
 import SwiftUI
 
+import PhotosUI
+
 struct RootView: View {
     @Environment(ProjectStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var isImporting = false
+    @State private var importError: String?
 
     var body: some View {
         @Bindable var router = router
@@ -19,6 +24,31 @@ struct RootView: View {
 
             TabPill()
                 .padding(.bottom, 8)
+
+            if isImporting {
+                ZStack {
+                    Color.black.opacity(0.55).ignoresSafeArea()
+                    VStack(spacing: 12) {
+                        ProgressView().tint(Theme.lime)
+                        Text("Importing…").font(AppFont.label(15))
+                    }
+                    .padding(28).background(Theme.card, in: RoundedRectangle(cornerRadius: 24))
+                }
+            }
+        }
+        .photosPicker(isPresented: $router.importRequested, selection: $pickerItem,
+                      matching: .videos, preferredItemEncoding: .current)
+        .onChange(of: pickerItem) { _, item in importPicked(item) }
+        .alert("Couldn't import that clip", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(importError ?? "")
+        }
+        .fullScreenCover(item: Binding(
+            get: { router.quickDraftID.map(IdentifiedID.init) },
+            set: { router.quickDraftID = $0?.id }
+        )) { item in
+            QuickPreviewView(projectID: item.id)
         }
         .fullScreenCover(item: $router.createContext) { context in
             CreateFlowView(context: context)
@@ -36,6 +66,32 @@ struct RootView: View {
             set: { store.incomingChallenge = $0?.payload }
         )) { item in
             ReceivedChallengeView(payload: item.payload)
+        }
+    }
+}
+
+extension RootView {
+    /// Copies the picked video in and opens it in the preview. Cancelling the
+    /// picker creates nothing.
+    private func importPicked(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        pickerItem = nil
+        isImporting = true
+        Task {
+            defer { isImporting = false }
+            do {
+                guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
+                    importError = "That item isn't a video."
+                    return
+                }
+                let asset = try await store.media.adopt(movie.url)
+                try? FileManager.default.removeItem(at: movie.url)
+                let project = QuickDraft.newProject(asset: asset)
+                store.save(project)
+                router.quickDraftID = project.id
+            } catch {
+                importError = error.localizedDescription
+            }
         }
     }
 }

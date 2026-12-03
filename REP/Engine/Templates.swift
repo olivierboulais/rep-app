@@ -2,7 +2,7 @@ import Foundation
 
 /// Ready-made layouts for Quick Create. Graphics place themselves; the user
 /// only types their numbers (design feedback V3 §03).
-enum QuickTemplate: String, CaseIterable, Identifiable {
+enum QuickTemplate: String, Codable, CaseIterable, Identifiable {
     case editorial, broadcast, performance, minimal, challenge
 
     var id: String { rawValue }

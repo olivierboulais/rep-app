@@ -185,6 +185,14 @@ extension ProjectStore {
         return try await media.adopt(url)
     }
 
+    /// A first-video draft on the bundled push-ups sample.
+    func createSampleDraft(_ clip: SampleClip = .pushups) async throws -> Project {
+        let asset = try await importSample(clip)
+        let project = QuickDraft.newProject(asset: asset, sample: clip)
+        save(project)
+        return project
+    }
+
     func dismissWaitingChallenge() {
         waitingChallenge = nil
         persist()

@@ -52,6 +52,9 @@ struct Project: Codable, Identifiable, Hashable {
     var layers: [WidgetLayer] = []
     var challenge: ChallengeContext?
     var exportSettings = ExportSettings()
+    /// Set for drafts made in the first-video flow. Optional, so older
+    /// project files load unchanged.
+    var quick: QuickDraftInfo? = nil
 
     /// Layers in paint order.
     var sortedLayers: [WidgetLayer] { layers.sorted { $0.zIndex < $1.zIndex } }

@@ -37,7 +37,8 @@ final class ExportService {
         }
     }
 
-    private func render(_ project: Project, sourceURL: URL, includeAudio: Bool) async throws -> URL {
+    /// Renders without touching `state`. Internal so tests can export directly.
+    func render(_ project: Project, sourceURL: URL, includeAudio: Bool) async throws -> URL {
         let source = AVURLAsset(url: sourceURL)
         let duration = try await source.load(.duration)
         guard let videoTrack = try await source.loadTracks(withMediaType: .video).first else {

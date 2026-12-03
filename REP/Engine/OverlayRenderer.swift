@@ -49,7 +49,12 @@ struct OverlayRenderer {
             ctx.rotate(by: CGFloat(layer.transform.rotation))
             ctx.translateBy(x: -drawing.size.width / 2, y: -drawing.size.height / 2)
             ctx.setAlpha(CGFloat(layer.opacity))
+            // A soft shadow keeps graphics legible on bright footage.
+            ctx.setShadow(offset: .zero, blur: 14 * unit,
+                          color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.45))
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             drawing.draw(ctx)
+            ctx.endTransparencyLayer()
             ctx.restoreGState()
         }
         if scene.watermark { drawWatermark(in: ctx) }
