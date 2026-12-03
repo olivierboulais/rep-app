@@ -77,12 +77,26 @@ struct PressStyle: ButtonStyle {
 struct FootageFrame: View {
     var label: String? = nil
     var body: some View {
-        Theme.frame.overlay {
-            if let label {
-                Text(label.uppercased()).font(AppFont.caption(10)).foregroundStyle(Color(hex: 0x7A7B82))
+        Theme.frame
+            .overlay {
+                if let photo = Placeholder.photo {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                        .overlay(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.65)],
+                                                startPoint: .top, endPoint: .bottom))
+                } else if let label {
+                    Text(label.uppercased()).font(AppFont.caption(10)).foregroundStyle(Color(hex: 0x7A7B82))
+                }
             }
-        }
+            .clipped()
     }
+}
+
+/// Design-preview photo shown in empty footage frames.
+/// Stock image used for layout only; set `enabled` to false (or remove the
+/// file) before release unless it is licensed.
+enum Placeholder {
+    static let enabled = true
+    static let photo: UIImage? = enabled ? UIImage(named: "placeholder-athlete.jpg") : nil
 }
 
 /// Renders the graphics for a scene at a time, using the same renderer as export.

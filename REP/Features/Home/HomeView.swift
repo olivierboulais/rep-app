@@ -165,10 +165,10 @@ struct HomeView: View {
             .padding(.horizontal, 4)
             ZStack(alignment: .bottomLeading) {
                 FootageFrame()
-                Text("EXAMPLE: SOMEONE'S SQUAT SET").font(AppFont.caption(10)).foregroundStyle(Color(hex: 0x7A7B82))
+                Text("EXAMPLE: SOMEONE'S RENEGADE ROWS").font(AppFont.caption(10)).foregroundStyle(.white.opacity(0.7))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(20)
                 VStack(alignment: .leading, spacing: 28) {
-                    StatLockup(display: WidgetDisplay(primary: "100", secondary: "KG", label: "SQUAT", progress: nil), size: 120)
+                    StatLockup(display: WidgetDisplay(primary: "12", secondary: "REPS", label: "RENEGADE ROW", progress: nil), size: 120)
                     Text("Make your training look as good as it feels.")
                         .font(AppFont.title(26))
                 }
