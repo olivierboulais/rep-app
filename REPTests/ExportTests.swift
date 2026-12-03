@@ -55,7 +55,8 @@ final class ExportTests: XCTestCase {
 
     private func videoInfo(_ url: URL) async throws -> (size: CGSize, duration: Double, hasAudio: Bool) {
         let asset = AVURLAsset(url: url)
-        let track = try await XCTUnwrap(asset.loadTracks(withMediaType: .video).first)
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let track = try XCTUnwrap(tracks.first)
         let size = try await track.load(.naturalSize)
         let duration = try await asset.load(.duration).seconds
         let audio = try await asset.loadTracks(withMediaType: .audio)
@@ -63,7 +64,8 @@ final class ExportTests: XCTestCase {
     }
 
     func testSampleExportMatchesPreview() async throws {
-        let asset = try await adopt(XCTUnwrap(SampleClip.pushups.bundleURL))
+        let sampleURL = try XCTUnwrap(SampleClip.pushups.bundleURL)
+        let asset = try await adopt(sampleURL)
         let project = QuickDraft.newProject(asset: asset, sample: .pushups)
         let out = try await ExportService().render(project, sourceURL: media.url(for: asset.fileName), includeAudio: true)
 
