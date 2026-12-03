@@ -35,6 +35,7 @@ jobs:
           set +e
           xcodebuild test -project REP.xcodeproj -scheme REP \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -skip-testing:REPTests/ExportTests \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO > results/xcodebuild.log 2>&1
           STATUS=$?
           grep -E "error:|\*\* (BUILD|TEST) |Test Case .*(passed|failed)|Executed [0-9]+ test" results/xcodebuild.log | sort -u > results/summary.txt
@@ -95,3 +96,24 @@ jobs:
           git add -A
           git commit -qm "Results for ${{ github.sha }}"
           git push -f origin ci-results
+
+  # Real video exports are slow on hosted simulators (no GPU), so they run
+  # in their own job and don't hold up the build, screenshots or app zip.
+  export-tests:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Export tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project REP.xcodeproj -scheme REP \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:REPTests/ExportTests \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | grep -E "error:|Test Case .*(passed|failed)|Executed [0-9]+ test|\*\* TEST"
