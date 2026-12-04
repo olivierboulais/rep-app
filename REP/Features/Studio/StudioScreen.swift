@@ -123,16 +123,17 @@ struct StudioScreen: View {
             .gesture(
                 DragGesture(minimumDistance: 2)
                     .onChanged { g in
-                        if dragStart == nil { dragStart = CGPoint(x: look.x, y: look.y) }
+                        if dragStart == nil { dragStart = CGPoint(x: CGFloat(look.x), y: CGFloat(look.y)) }
                         guard let s = dragStart else { return }
-                        var nx = s.x + g.translation.width / canvas.width
-                        let ny = s.y + g.translation.height / canvas.height
-                        let w = frame.width / canvas.width
-                        let centre = nx + w / 2
-                        snapped = abs(centre - 0.5) < 0.012
+                        var nx = Double(s.x + g.translation.width / canvas.width)
+                        let ny = Double(s.y + g.translation.height / canvas.height)
+                        let w = Double(frame.width / canvas.width)
+                        let h = Double(frame.height / canvas.height)
+                        let centre: Double = nx + w / 2
+                        snapped = Swift.abs(centre - 0.5) < 0.012
                         if snapped { nx = 0.5 - w / 2 }
-                        look.x = min(max(nx, 0), 1 - w)
-                        look.y = min(max(ny, 0), 1 - frame.height / canvas.height)
+                        look.x = Swift.min(Swift.max(nx, 0), 1 - w)
+                        look.y = Swift.min(Swift.max(ny, 0), 1 - h)
                     }
                     .onEnded { _ in
                         dragStart = nil
@@ -144,7 +145,7 @@ struct StudioScreen: View {
                 MagnificationGesture()
                     .onChanged { m in
                         if scaleStart == nil { scaleStart = look.scale }
-                        look.scale = min(max((scaleStart ?? 1) * m, 0.5), 2.4)
+                        look.scale = Swift.min(Swift.max((scaleStart ?? 1) * Double(m), 0.5), 2.4)
                     }
                     .onEnded { _ in scaleStart = nil }
             )
