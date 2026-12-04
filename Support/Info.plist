@@ -35,6 +35,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>REP uses the camera to film your challenge attempt. Clips stay on your phone.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>REP records sound with your clip so you can keep the original audio.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>REP saves your finished videos to your photo library.</string>
 	<key>UIAppFonts</key>
@@ -47,6 +51,11 @@
 		<string>SpaceGrotesk-Bold.ttf</string>
 		<string>Archivo-SemiBold.ttf</string>
 		<string>Archivo-ExtraBold.ttf</string>
+		<string>InterTight-Light.ttf</string>
+		<string>InterTight-Regular.ttf</string>
+		<string>InterTight-Medium.ttf</string>
+		<string>JetBrainsMono-Light.ttf</string>
+		<string>JetBrainsMono-Regular.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

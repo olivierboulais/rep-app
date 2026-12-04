@@ -10,8 +10,13 @@ struct OverlayScene {
     var accent: RGBAColor
     var duration: Double
     var watermark: Bool
+    /// v5 single graphic. When set, it replaces the widget layers.
+    var look: RepLook? = nil
+    var result: RepResult? = nil
 
     init(project: Project, watermark: Bool = false) {
+        look = project.look
+        result = project.result
         layers = project.sortedLayers
         collection = project.collection
         accent = project.accent
@@ -41,6 +46,12 @@ struct OverlayRenderer {
     // MARK: Public
 
     func draw(_ scene: OverlayScene, at time: Double, in ctx: CGContext) {
+        if let look = scene.look, let result = scene.result {
+            let renderer = LookRenderer(canvasSize: canvasSize)
+            renderer.draw(look, result, at: time, in: ctx)
+            if scene.watermark { renderer.drawWatermark(in: ctx) }
+            return
+        }
         for layer in scene.layers where WidgetEvaluator.isVisible(layer, at: time) {
             let drawing = makeDrawing(for: layer, scene: scene, at: time)
             let center = CanvasGeometry.toPoints(layer.transform.center, in: canvasSize)

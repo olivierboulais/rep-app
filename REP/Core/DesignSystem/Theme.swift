@@ -1,30 +1,39 @@
 import SwiftUI
 
-/// Tokens from the design canvas ("Visual style adopted", Dec 2).
+/// v5 tokens: black, quiet greys, one cream for actions (design canvas, Dec 4).
 enum Theme {
-    static let background = Color(hex: 0x17181B)
-    static let card = Color(hex: 0x26272B)
-    static let raised = Color(hex: 0x323338)
-    static let deepest = Color(hex: 0x0E0F11)
-    static let frame = Color(hex: 0x202125)
-    static let textPrimary = Color.white
-    static let textSecondary = Color(hex: 0xA3A4AB)
-    static let lime = Color(hex: 0xE4FF57)
-    static let ink = Color(hex: 0x17181B)
+    static let background = Color.black
+    static let text = Color(hex: 0xF2F2F2)
+    static let secondary = Color(hex: 0x8E8E8E)
+    static let soft = Color(hex: 0xC9C9C9)
+    static let rule = Color(hex: 0x2C2C2C)
+    static let outline = Color(hex: 0x4A4A4A)
+    static let cream = Color(hex: 0xECEAE4)
+    static let ink = Color(hex: 0x0A0A0A)
+    static let sheet = Color(hex: 0x141414)
+    static let bone = Color(hex: 0xF6EFE2)
+    static let record = Color(hex: 0xD93A2B)
+    static let guide = Color(hex: 0xE8A33D)
 
-    static let cardRadius: CGFloat = 28
-    static let rowRadius: CGFloat = 22
+    static let strength = Color(hex: 0xC8955A)
+    static let cardio = Color(hex: 0x8FA3C2)
+    static let mobility = Color(hex: 0xA9B494)
 }
 
-/// App interface type: Manrope only, "Minimal" style.
-/// Large numbers and titles Light, labels and buttons Medium, body Regular.
-/// No letter-spacing. Graphics fonts never appear in the interface.
+/// Interface type: Inter Tight. JetBrains Mono only for numbers in graphics.
+/// No letter-spacing anywhere.
 enum AppFont {
-    static func title(_ size: CGFloat = 28) -> Font { .custom("Manrope-Light", size: size) }
-    static func number(_ size: CGFloat = 36) -> Font { .custom("Manrope-Light", size: size).monospacedDigit() }
-    static func label(_ size: CGFloat = 16) -> Font { .custom("Manrope-Medium", size: size) }
-    static func body(_ size: CGFloat = 15) -> Font { .custom("Manrope-Regular", size: size) }
-    static func caption(_ size: CGFloat = 12) -> Font { .custom("Manrope-Regular", size: size) }
+    static func ui(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
+        switch weight {
+        case .light: return .custom("InterTight-Light", size: size)
+        case .regular: return .custom("InterTight-Regular", size: size)
+        case .medium: return .custom("InterTight-Medium", size: size)
+        }
+    }
+    static func mono(_ size: CGFloat, light: Bool = false) -> Font {
+        .custom(light ? "JetBrainsMono-Light" : "JetBrainsMono-Regular", size: size).monospacedDigit()
+    }
+    enum Weight { case light, regular, medium }
 }
 
 extension Color {

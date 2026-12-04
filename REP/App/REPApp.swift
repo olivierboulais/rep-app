@@ -3,88 +3,81 @@ import SwiftUI
 @main
 struct REPApp: App {
     @State private var store = ProjectStore()
-    @State private var router = AppRouter()
+    @State private var app = AppModel()
+    @State private var session = Session()
+    @State private var shelf = TemplateShelf()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
-                .environment(router)
+                .environment(app)
+                .environment(session)
+                .environment(shelf)
                 .preferredColorScheme(.dark)
-                .tint(Theme.lime)
-                .task {
-                    openLaunchScreen()
-                }
+                .tint(Theme.cream)
+                .task { await ScreenshotSetup.apply(store: store, app: app, session: session, shelf: shelf) }
                 .onOpenURL { url in
-                    // Challenge links. Untrusted input: decoded and validated by the codec.
+                    // Challenge links are untrusted: decoded and validated by the codec.
                     if let payload = try? ChallengeLinkCodec.decode(url) {
                         store.incomingChallenge = payload
+                        if app.phase == .main { app.push(.received) }
                     }
                 }
         }
     }
 }
 
-extension REPApp {
-    /// Lets automated screenshots open a given screen:
-    /// `simctl launch <device> <bundle> -REPScreen editor`.
-    @MainActor
-    func openLaunchScreen() {
-        switch UserDefaults.standard.string(forKey: "REPScreen") {
-        case "challenges": router.tab = .challenges
-        case "create", "import": router.startCreate()
-        case "editor": router.editingProjectID = store.recentProjects.first { $0.quick == nil }?.id
-        case "preview-sample", "share-sample":
-            Task {
-                if let project = try? await store.createSampleDraft() { router.quickDraftID = project.id }
+/// Lets CI screenshots open a given screen:
+/// `simctl launch <device> <bundle> -REPScreen studio`.
+@MainActor
+enum ScreenshotSetup {
+    static func apply(store: ProjectStore, app: AppModel, session: Session, shelf: TemplateShelf) async {
+        guard let screen = UserDefaults.standard.string(forKey: "REPScreen") else { return }
+        func signIn() {
+            session.account = "apple"
+            session.name = "Olivier"
+            session.onboarded = true
+            app.phase = .main
+        }
+        switch screen {
+        case "splash": break
+        case "intro": app.phase = .intro
+        case "home-first":
+            store.clearAll(); signIn()
+        case "home", "studio", "preview", "ready", "watch", "templates", "drafts", "search":
+            signIn()
+            if store.published.isEmpty { await DemoLibrary.make(store: store) }
+            guard let p = store.published.first else { return }
+            switch screen {
+            case "studio": app.push(.studio(p.id))
+            case "preview": app.push(.preview(p.id))
+            case "ready": app.push(.ready(p.id))
+            case "watch": app.push(.watch(p.id))
+            case "templates":
+                shelf.save(name: "Battle ropes · Ring", look: RepLook(style: .ring, color: RepLook.palette[1].color, x: 0.6, y: 0.08))
+                app.push(.templates)
+            case "drafts": app.push(.drafts)
+            case "search": app.push(.search)
+            default: break
             }
-        case "received": store.incomingChallenge = store.waitingChallenge ?? ChallengePayload.demo
-        case "first-time": store.clearAll()
-        case "demo": Task { await store.loadDemoContent() }
+        case "challenges": signIn(); app.tab = .challenges
+        case "challenge": signIn(); app.tab = .challenges; app.push(.challenge("dead-hang"))
+        case "received":
+            signIn(); store.incomingChallenge = ChallengePayload.demo; app.push(.received)
         default: break
         }
     }
 }
 
-/// App-level navigation state.
+/// A couple of finished videos on the bundled sample, so a fresh install
+/// used for screenshots has something to show. Never added for real users.
 @MainActor
-@Observable
-final class AppRouter {
-    enum Tab { case home, challenges }
-
-    var tab: Tab = .home
-    /// Non-nil while the create flow is open.
-    var createContext: CreateContext?
-    /// Project open in the editor.
-    var editingProjectID: UUID?
-    /// Project being exported.
-    var exportingProjectID: UUID?
-    /// Opens the Photos picker for a new video.
-    var importRequested = false
-    /// Draft open in the first-video preview.
-    var quickDraftID: UUID?
-
-    /// A plain new video goes straight to the Photos picker. Challenges and
-    /// remixes keep their own flow.
-    func startCreate(_ context: CreateContext = CreateContext()) {
-        if context.challenge == nil && context.remix == nil {
-            importRequested = true
-        } else {
-            createContext = context
-        }
+enum DemoLibrary {
+    static func make(store: ProjectStore) async {
+        guard let a = try? await store.copyBundledClip("sample-ropes") else { return }
+        var p = store.newVideo(asset: a, result: RepResult(exercise: "Battle ropes", value: 9, unit: .sec, activeStart: 2.4, activeEnd: 11.6, confirmed: true))
+        p.publishedAt = Date()
+        store.save(p)
     }
-
-    /// Opens a draft where it was made: the preview for first-video drafts,
-    /// Studio for everything else.
-    func open(_ project: Project) {
-        if project.quick != nil { quickDraftID = project.id } else { editingProjectID = project.id }
-    }
-}
-
-/// What the create flow starts from: nothing, a challenge, or someone else's challenge to remix.
-struct CreateContext: Identifiable {
-    let id = UUID()
-    var challenge: Challenge? = nil
-    var target: Double? = nil
-    var remix: ChallengePayload? = nil
 }

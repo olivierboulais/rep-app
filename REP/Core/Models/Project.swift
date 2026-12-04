@@ -55,6 +55,11 @@ struct Project: Codable, Identifiable, Hashable {
     /// Set for drafts made in the first-video flow. Optional, so older
     /// project files load unchanged.
     var quick: QuickDraftInfo? = nil
+    /// v5 graphic and result. Optional so older files still load.
+    var look: RepLook? = nil
+    var result: RepResult? = nil
+    /// Set when the video has been made (exported) at least once.
+    var publishedAt: Date? = nil
 
     /// Layers in paint order.
     var sortedLayers: [WidgetLayer] { layers.sorted { $0.zIndex < $1.zIndex } }

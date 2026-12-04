@@ -1,138 +1,217 @@
 import SwiftUI
-
 import PhotosUI
+import UIKit
 
 struct RootView: View {
-    @Environment(ProjectStore.self) private var store
-    @Environment(AppRouter.self) private var router
-    @State private var pickerItem: PhotosPickerItem?
-    @State private var isImporting = false
-    @State private var importError: String?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        @Bindable var router = router
-
-        ZStack(alignment: .bottom) {
+        ZStack {
             Theme.background.ignoresSafeArea()
+            switch app.phase {
+            case .splash: SplashView()
+            case .intro: IntroFlow()
+            case .main: MainShell()
+            }
+            if let toast = app.toast {
+                VStack {
+                    Text(toast)
+                        .font(AppFont.ui(14))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(Theme.cream.opacity(0.96), in: Capsule())
+                        .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
+                        .padding(.top, 8)
+                    Spacer()
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .accessibilityAddTraits(.isStaticText)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: app.toast)
+    }
+}
 
+/// Tabs, pushed screens, the clip picker and the camera.
+struct MainShell: View {
+    @Environment(AppModel.self) private var app
+    @Environment(ProjectStore.self) private var store
+    @Environment(TemplateShelf.self) private var shelf
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var importing = false
+
+    var body: some View {
+        @Bindable var app = app
+        NavigationStack(path: $app.path) {
             Group {
-                switch router.tab {
-                case .home: NavigationStack { HomeView() }
-                case .challenges: NavigationStack { ChallengesView() }
+                switch app.tab {
+                case .home: HomeScreen()
+                case .challenges: ChallengesScreen()
                 }
             }
-
-            TabPill()
-                .padding(.bottom, 8)
-
-            if isImporting {
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .studio(let id): StudioScreen(projectID: id)
+                case .preview(let id): PreviewScreen(projectID: id)
+                case .making(let id): MakingScreen(projectID: id)
+                case .ready(let id): ReadyScreen(projectID: id)
+                case .watch(let id): WatchScreen(projectID: id)
+                case .drafts: DraftsScreen()
+                case .templates: TemplatesScreen()
+                case .search: SearchScreen()
+                case .challenge(let id): ChallengeDetailScreen(challengeID: id)
+                case .received: ReceivedScreen()
+                case .attempt(let id): AttemptScreen(projectID: id)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if app.path.isEmpty { GlassTabBar().padding(.bottom, 8) }
+        }
+        .overlay {
+            if importing {
                 ZStack {
                     Color.black.opacity(0.55).ignoresSafeArea()
                     VStack(spacing: 12) {
-                        ProgressView().tint(Theme.lime)
-                        Text("Importing…").font(AppFont.label(15))
+                        ProgressView().tint(Theme.cream)
+                        Text("Adding your clip…").font(AppFont.ui(15))
                     }
-                    .padding(28).background(Theme.card, in: RoundedRectangle(cornerRadius: 24))
+                    .padding(28)
+                    .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 20))
                 }
             }
         }
-        .photosPicker(isPresented: $router.importRequested, selection: $pickerItem,
-                      matching: .videos, preferredItemEncoding: .current)
-        .onChange(of: pickerItem) { _, item in importPicked(item) }
-        .alert("Couldn't import that clip", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(importError ?? "")
+        .photosPicker(isPresented: $app.picking, selection: $pickerItem, matching: .videos, preferredItemEncoding: .current)
+        .onChange(of: pickerItem) { _, item in
+            guard let item else { return }
+            pickerItem = nil
+            Task { await importPicked(item) }
         }
-        .fullScreenCover(item: Binding(
-            get: { router.quickDraftID.map(IdentifiedID.init) },
-            set: { router.quickDraftID = $0?.id }
-        )) { item in
-            QuickPreviewView(projectID: item.id)
-        }
-        .fullScreenCover(item: $router.createContext) { context in
-            CreateFlowView(context: context)
-        }
-        .fullScreenCover(item: Binding(
-            get: { router.editingProjectID.map(IdentifiedID.init) },
-            set: { router.editingProjectID = $0?.id }
-        )) { item in
-            if let project = store.project(id: item.id) {
-                EditorView(project: project, store: store)
+        .fullScreenCover(isPresented: $app.camera) {
+            CameraCapture { url in
+                app.camera = false
+                guard let url else { app.pickPurpose = .plain; return }
+                Task { await adopt(url: url) }
             }
+            .ignoresSafeArea()
         }
-        .fullScreenCover(item: Binding(
-            get: { store.incomingChallenge.map(IdentifiedPayload.init) },
-            set: { store.incomingChallenge = $0?.payload }
-        )) { item in
-            ReceivedChallengeView(payload: item.payload)
+    }
+
+    private func importPicked(_ item: PhotosPickerItem) async {
+        importing = true
+        defer { importing = false }
+        do {
+            guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
+                app.say("That item isn't a video")
+                return
+            }
+            await adopt(url: movie.url)
+            try? FileManager.default.removeItem(at: movie.url)
+        } catch {
+            app.say("Couldn't add that clip")
         }
+    }
+
+    /// Copies a clip in and opens Studio, which counts reps first.
+    private func adopt(url: URL) async {
+        importing = true
+        defer { importing = false }
+        guard let asset = try? await store.media.adopt(url) else { app.say("Couldn't add that clip"); return }
+        switch app.pickPurpose {
+        case .attempt(let id):
+            store.update(id) { $0.media = asset }
+            app.detectOnOpen.insert(id)
+            app.replaceTop(with: .studio(id))
+        case .template(let tid):
+            let last = UserDefaults.standard.string(forKey: "rep.lastExercise") ?? "Push-ups"
+            let unit = ChallengeItem.defaultUnit(for: last)
+            let p = store.newVideo(asset: asset, look: shelf.find(tid)?.look ?? RepLook(),
+                                   result: RepResult(exercise: last, value: ChallengeItem.forExercise(last)?.target ?? 10, unit: unit))
+            app.detectOnOpen.insert(p.id)
+            app.push(.studio(p.id))
+        case .plain:
+            let last = UserDefaults.standard.string(forKey: "rep.lastExercise") ?? "Push-ups"
+            let unit = ChallengeItem.defaultUnit(for: last)
+            let p = store.newVideo(asset: asset, result: RepResult(exercise: last, value: ChallengeItem.forExercise(last)?.target ?? 10, unit: unit))
+            app.detectOnOpen.insert(p.id)
+            app.push(.studio(p.id))
+        }
+        app.pickPurpose = .plain
     }
 }
 
-extension RootView {
-    /// Copies the picked video in and opens it in the preview. Cancelling the
-    /// picker creates nothing.
-    private func importPicked(_ item: PhotosPickerItem?) {
-        guard let item else { return }
-        pickerItem = nil
-        isImporting = true
-        Task {
-            defer { isImporting = false }
-            do {
-                guard let movie = try await item.loadTransferable(type: PickedMovie.self) else {
-                    importError = "That item isn't a video."
-                    return
-                }
-                let asset = try await store.media.adopt(movie.url)
-                try? FileManager.default.removeItem(at: movie.url)
-                let project = QuickDraft.newProject(asset: asset)
-                store.save(project)
-                router.quickDraftID = project.id
-            } catch {
-                importError = error.localizedDescription
-            }
-        }
-    }
-}
-
-struct IdentifiedID: Identifiable { let id: UUID }
-struct IdentifiedPayload: Identifiable {
-    let payload: ChallengePayload
-    var id: Date { payload.createdAt }
-}
-
-/// Floating pill tab bar: Home · Create · Challenges.
-struct TabPill: View {
-    @Environment(AppRouter.self) private var router
+/// Floating glass bar: Home · Create · Challenges.
+struct GlassTabBar: View {
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         HStack(spacing: 6) {
-            tabButton(.home, icon: "house", label: "Home")
-            Button { router.startCreate() } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 72, height: 56)
-                    .background(Theme.lime, in: Capsule())
+            tab(.home, icon: "house", label: "Home")
+            Button { app.startNewVideo() } label: {
+                Image(systemName: "plus.app")
+                    .font(.system(size: 24, weight: .light))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 76, height: 50)
             }
-            .accessibilityLabel("Create a video")
-            tabButton(.challenges, icon: "flag", label: "Challenges")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Make a video")
+            tab(.challenges, icon: "flag", label: "Challenges")
         }
-        .padding(6)
-        .background(Theme.deepest, in: Capsule())
-        .overlay(Capsule().stroke(Theme.card, lineWidth: 1))
+        .padding(.horizontal, 8)
+        .frame(height: 62)
+        .background(.ultraThinMaterial, in: Capsule())
+        .background(Color(hex: 0x161616).opacity(0.62), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 16, y: 12)
     }
 
-    private func tabButton(_ tab: AppRouter.Tab, icon: String, label: String) -> some View {
-        let selected = router.tab == tab
-        return Button { router.tab = tab } label: {
-            Image(systemName: selected ? icon + ".fill" : icon)
-                .font(.system(size: 20))
-                .foregroundStyle(selected ? Color.white : Theme.textSecondary)
-                .frame(width: 56, height: 56)
-                .background(selected ? Theme.card : Color.clear, in: Circle())
+    private func tab(_ t: AppModel.Tab, icon: String, label: String) -> some View {
+        let on = app.tab == t
+        return Button { app.tab = t } label: {
+            VStack(spacing: 3) {
+                Image(systemName: on ? icon + ".fill" : icon).font(.system(size: 21, weight: .light))
+                if on { Text(label.uppercased()).font(AppFont.ui(9)) }
+            }
+            .foregroundStyle(Theme.text)
+            .frame(width: 76, height: 50)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Records a clip with the system camera.
+struct CameraCapture: UIViewControllerRepresentable {
+    let done: (URL?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            picker.sourceType = .camera
+            picker.cameraCaptureMode = .video
+        } else {
+            picker.sourceType = .photoLibrary
+        }
+        picker.mediaTypes = ["public.movie"]
+        picker.videoQuality = .typeHigh
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let done: (URL?) -> Void
+        init(done: @escaping (URL?) -> Void) { self.done = done }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            done(info[.mediaURL] as? URL)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { done(nil) }
     }
 }

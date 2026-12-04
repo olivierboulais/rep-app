@@ -58,14 +58,19 @@ jobs:
             sleep "$2"
             xcrun simctl io "$UDID" screenshot "results/$1.png"
           }
-          shot home 6
-          shot import 6
-          shot preview-sample 7
-          shot share-sample 20
-          shot received 6
+          shot splash 3
+          shot intro 5
+          shot home-first 6
+          shot home 10
+          shot studio 8
+          shot preview 8
+          shot ready 8
+          shot templates 8
+          shot drafts 8
+          shot search 8
           shot challenges 6
-          shot demo 8
-          shot editor 7
+          shot challenge 6
+          shot received 6
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "REP"' --style compact > results/app.log 2>&1 || true
 
       - name: Build a simulator app for the browser (Appetize)
