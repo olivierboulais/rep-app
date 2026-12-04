@@ -257,10 +257,11 @@ struct ProjectThumb: View {
 }
 
 extension ChallengePayload {
-    /// Used only by CI screenshots.
+    /// Used by CI screenshots and the codec tests.
     static var demo: ChallengePayload {
         let item = ChallengeItem.find("push-ups")!
-        return ChallengePayload(challenge: item.linkChallenge, senderName: "Maya", senderResult: 24,
-                                collection: .editorial, accent: RepLook.palette[0].color, layers: [], createdAt: Date())
+        return ChallengePayload(challenge: item.linkChallenge, senderName: "Maya", senderResult: 32,
+                                collection: .broadcast, accent: RepLook.palette[0].color,
+                                layers: [WidgetLayer(kind: .repCounter)], createdAt: Date())
     }
 }
