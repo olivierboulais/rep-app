@@ -169,7 +169,7 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(20)
                 VStack(alignment: .leading, spacing: 28) {
                     StatLockup(display: WidgetDisplay(primary: "12", secondary: "REPS", label: "RENEGADE ROW", progress: nil), size: 120)
-                    Text("Make your training look as good as it feels.")
+                    Text("Train. Create.\nPublish. Challenge.")
                         .font(AppFont.title(26))
                 }
                 .padding(20)
