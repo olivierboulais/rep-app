@@ -1,0 +1,56 @@
+name: App Store listing
+
+# Uploads the listing text, categories and screenshots in fastlane/.
+# Never uploads a build and never submits for review.
+on:
+  workflow_dispatch:
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install fastlane
+        run: sudo gem install fastlane -N --quiet && fastlane --version | tail -1
+
+      - name: Write the API key for fastlane
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 - "$RUNNER_TEMP/asc_key.json" <<'PY'
+          import json, os, re, sys
+          raw = os.environ["KEY_P8"].replace("\\n", "\n")
+          body = re.sub(r"-----(BEGIN|END)[A-Z ]*-----", "", raw)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i+64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
+          json.dump({
+              "key_id": "".join(os.environ["KEY_ID"].split()),
+              "issuer_id": "".join(os.environ["ISSUER_ID"].split()),
+              "key": pem, "duration": 1200, "in_house": False,
+          }, open(sys.argv[1], "w"))
+          PY
+
+      - name: Upload listing (no build, no review)
+        run: |
+          fastlane deliver \
+            --api_key_path "$RUNNER_TEMP/asc_key.json" \
+            --app_identifier com.olivierboulais.rep \
+            --platform ios \
+            --app_version "1.0" \
+            --metadata_path fastlane/metadata \
+            --screenshots_path fastlane/screenshots \
+            --skip_binary_upload true \
+            --skip_app_version_update true \
+            --overwrite_screenshots true \
+            --submit_for_review false \
+            --automatic_release false \
+            --run_precheck_before_submit false \
+            --force true
+
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc_key.json"
