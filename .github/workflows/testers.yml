@@ -1,0 +1,30 @@
+name: TestFlight testers
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Tester email (leave empty to just show status)"
+        required: false
+      first_name:
+        default: "Tester"
+      last_name:
+        default: "REP"
+
+jobs:
+  testers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --quiet pyjwt cryptography requests
+      - name: Invite or show status
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          EMAIL: ${{ inputs.email }}
+          FIRST: ${{ inputs.first_name }}
+          LAST: ${{ inputs.last_name }}
+        run: |
+          if [ -n "$EMAIL" ]; then python3 ci/asc.py invite "$EMAIL" "$FIRST" "$LAST"; fi
+          python3 ci/asc.py status
