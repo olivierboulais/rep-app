@@ -613,7 +613,7 @@ struct ReadyScreen: View {
         VStack(spacing: 0) {
             TopBar(trailing: "Done", trailingAction: { app.popToRoot() }) { app.popToRoot() }
 
-            LoopingVideo(url: store.media.hasMade(projectID) ? madeURL : nil, gravity: .resizeAspect)
+            LoopingVideo(url: store.media.hasMade(projectID) ? madeURL : project.flatMap { store.url(for: $0) }, gravity: .resizeAspect)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .padding(.horizontal, 40)
 

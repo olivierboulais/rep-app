@@ -1,0 +1,78 @@
+name: App Store screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Pick the largest iPhone (6.9-inch)
+        id: sim
+        run: |
+          xcrun simctl list devices available | grep -i "pro max" || true
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          cands=[x for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'Pro Max' in x['name']]
+          print(cands[0]['udid'])")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build for the simulator
+        run: |
+          xcodebuild build -project REP.xcodeproj -scheme REP \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || (grep -E "error:" build.log | head -20; exit 1)
+
+      - name: Take screenshots
+        run: |
+          mkdir -p shots
+          UDID=${{ steps.sim.outputs.udid }}
+          APP=$(find build/Build/Products -name "REP.app" -path "*iphonesimulator*" | head -1)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" "$APP"
+          shot() {
+            xcrun simctl terminate "$UDID" com.olivierboulais.rep 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.olivierboulais.rep -REPScreen "$1"
+            sleep "$2"
+            xcrun simctl io "$UDID" screenshot "shots/$1.png"
+          }
+          shot intro 6
+          shot home 12
+          shot studio 10
+          shot preview 10
+          shot ready 10
+          shot challenges 8
+          shot challenge 8
+          shot received 8
+          sips -g pixelWidth -g pixelHeight shots/home.png
+
+      - name: Publish to the appstore-shots branch
+        run: |
+          mkdir -p /tmp/out && cp shots/*.png /tmp/out/
+          git config user.name "rep-ci"
+          git config user.email "rep-ci@users.noreply.github.com"
+          git checkout --orphan appstore-shots
+          git rm -rfq . > /dev/null
+          rm -rf ./* build build.log shots
+          cp /tmp/out/*.png .
+          echo "${{ github.sha }}" > commit.txt
+          git add -A
+          git commit -qm "App Store screenshots for ${{ github.sha }}"
+          git push -f origin appstore-shots
