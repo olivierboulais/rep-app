@@ -26,5 +26,5 @@ jobs:
           FIRST: ${{ inputs.first_name }}
           LAST: ${{ inputs.last_name }}
         run: |
-          if [ -n "$EMAIL" ]; then python3 ci/asc.py invite "$EMAIL" "$FIRST" "$LAST"; fi
+          if [ -n "$EMAIL" ]; then python3 ci/asc.py invite "$EMAIL" "$FIRST" "$LAST"; python3 ci/asc.py internal "$EMAIL" "$FIRST" "$LAST"; fi
           python3 ci/asc.py status

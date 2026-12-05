@@ -79,9 +79,35 @@ def status():
         print("Pending invitation:", i["attributes"]["email"])
 
 
+def add_internal(email, first, last):
+    """Puts a team member in the internal group 'Team', which gets every build."""
+    aid = app_id()
+    users = call("GET", "/users", params={"limit": 200}) or {"data": []}
+    if not any(u["attributes"]["username"].lower() == email.lower() for u in users["data"]):
+        print(f"{email} hasn't accepted the team invitation yet, so they can't be an internal tester.")
+        return
+    groups = call("GET", f"/apps/{aid}/betaGroups") or {"data": []}
+    team = next((g for g in groups["data"] if g["attributes"].get("isInternalGroup")), None)
+    if not team:
+        team = call("POST", "/betaGroups", json={"data": {"type": "betaGroups",
+            "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": True},
+            "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})
+        if not team:
+            sys.exit(1)
+        team = team["data"]
+        print("Created internal group 'Team' with access to all builds.")
+    res = call("POST", "/betaTesters", json={"data": {"type": "betaTesters",
+        "attributes": {"email": email, "firstName": first, "lastName": last},
+        "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": team["id"]}]}}}})
+    if res is not None:
+        print(f"Added {email} to '{team['attributes']['name']}'. TestFlight will email them.")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "invite":
         invite(*sys.argv[2:5])
+    elif cmd == "internal":
+        add_internal(*sys.argv[2:5])
     elif cmd == "status":
         status()
