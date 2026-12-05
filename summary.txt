@@ -1,0 +1,49 @@
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.016 (0.393) seconds
+	 Executed 38 tests, with 0 failures (0 unexpected) in 0.243 (6.303) seconds
+	 Executed 38 tests, with 0 failures (0 unexpected) in 0.243 (6.304) seconds
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.006 (0.043) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.169 (0.171) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.014 (2.414) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.038 (1.141) seconds
+** TEST SUCCEEDED **
+Test Case '-[REPTests.CanvasGeometryTests testFitNineBySixteen]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testNormalizedRoundTrip]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testSamePositionOnPreviewAndExportCanvas]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testSnapToCentre]' passed (0.002 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testUnitScalesFromDesignSpace]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testCustomSchemeIsAccepted]' passed (0.058 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsGarbage]' passed (0.005 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsOtherLinks]' passed (0.103 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsOutOfRangeValues]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsWrongVersion]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRoundTrip]' passed (0.002 seconds).
+Test Case '-[REPTests.QuickDraftTests testEditingASampleResultBecomesStatic]' passed (0.005 seconds).
+Test Case '-[REPTests.QuickDraftTests testOlderProjectFilesStillLoad]' passed (0.022 seconds).
+Test Case '-[REPTests.QuickDraftTests testPersonalClipStartsWithOneOverlayAndNoResult]' passed (0.001 seconds).
+Test Case '-[REPTests.QuickDraftTests testSampleClipCountsRepsWhenTheyHappen]' passed (0.001 seconds).
+Test Case '-[REPTests.QuickDraftTests testSecondsResult]' passed (0.001 seconds).
+Test Case '-[REPTests.QuickDraftTests testStudioEditsSurviveStyleAndResultChanges]' passed (0.002 seconds).
+Test Case '-[REPTests.QuickDraftTests testStudioRepMarksAreKept]' passed (0.002 seconds).
+Test Case '-[REPTests.QuickDraftTests testStyleSwitchBeforeStudioRebuildsTheOverlay]' passed (0.003 seconds).
+Test Case '-[REPTests.QuickDraftTests testTypedResultIsStaticNeverALiveCount]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testActiveWindowSkipsTheSetUp]' passed (0.006 seconds).
+Test Case '-[REPTests.RepLookTests testCountdownStartsWhenTheEffortStarts]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testFlatSignalCountsNothing]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testFramesUseNormalizedCoordinates]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testLabelModes]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testRepCountingOnASyntheticSignal]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testRepsWithoutMarksShowTheTypedTotal]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testScrubbingBackwardMatchesPlayingForward]' passed (0.000 seconds).
+Test Case '-[REPTests.RepLookTests testWeightIsStatic]' passed (0.000 seconds).
+Test Case '-[REPTests.RepLookTests testWordmarkPathFillsItsBox]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testAddAndRemoveMarksStaySorted]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testCountdownClockRoundsUp]' passed (0.002 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testCountdownIsDerivedFromVideoTime]' passed (0.002 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testRepCountCountsMarksAtOrBeforePlayhead]' passed (0.002 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testScrubbingBackwardGivesTheSameValueAsPlayingForward]' passed (0.003 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testStopwatch]' passed (0.002 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testTypedResultIsShownWhenThereAreNoMarks]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testVisibilityWindow]' passed (0.002 seconds).
+exit=0
+Xcode 16.4
+Build version 16F6
