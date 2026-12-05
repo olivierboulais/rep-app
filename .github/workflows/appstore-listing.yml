@@ -4,6 +4,12 @@ name: App Store listing
 # Never uploads a build and never submits for review.
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: "What to upload"
+        type: choice
+        options: [everything, screenshots, text]
+        default: everything
 
 jobs:
   listing:
@@ -49,7 +55,9 @@ jobs:
             --submit_for_review false \
             --automatic_release false \
             --run_precheck_before_submit false \
-            --force true
+            --force true \
+            $( [ "${{ inputs.part }}" = "screenshots" ] && echo "--skip_metadata true" ) \
+            $( [ "${{ inputs.part }}" = "text" ] && echo "--skip_screenshots true" )
 
       - name: Remove key
         if: always()
