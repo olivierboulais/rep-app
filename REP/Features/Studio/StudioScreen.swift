@@ -219,7 +219,10 @@ struct StudioScreen: View {
     private var foundText: String {
         guard let s = suggestion else { return "" }
         if s.unit == .reps { return "We counted \(Int(s.value)) reps. Adjust if needed." }
-        if let a = s.activeStart, let b = s.activeEnd { return "\(Int(s.value)) sec of work, \(mmss(a)) → \(mmss(b))" }
+        if let a = s.activeStart, let b = s.activeEnd {
+            let what = MotionAnalyzer.holdShape(for: result.exercise) != nil ? "held" : "of work"
+            return "\(Int(s.value)) sec \(what), \(mmss(a)) → \(mmss(b))"
+        }
         return "\(Int(s.value)) sec of work"
     }
 
@@ -316,6 +319,13 @@ struct StudioScreen: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.text)
+                }
+            }
+            if result.unit == .sec {
+                HStack(spacing: 8) {
+                    Text("Clock").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                    Chip(title: "Counts up", selected: result.countUp == true, small: true) { result.countUp = true }
+                    Chip(title: "Counts down", selected: result.countUp != true, small: true) { result.countUp = nil }
                 }
             }
             Text("Scrub the video to where your set starts, then tap Counter starts.")
@@ -508,6 +518,7 @@ struct StudioScreen: View {
         customExercise = ""
         let unit = ChallengeItem.defaultUnit(for: exercise)
         if unit != result.unit { result.unit = unit; result.repTimes = []; result.activeStart = nil; result.activeEnd = nil }
+        result.countUp = MotionAnalyzer.holdShape(for: exercise) != nil ? true : nil
     }
 
     private func useCustomExercise() {
@@ -578,6 +589,7 @@ struct StudioScreen: View {
             result.repTimes = s.repTimes
             result.activeStart = s.activeStart
             result.activeEnd = s.activeEnd
+            if s.unit == .sec && MotionAnalyzer.holdShape(for: result.exercise) != nil { result.countUp = true }
             result.confirmed = true
             detect = .found
         } else {

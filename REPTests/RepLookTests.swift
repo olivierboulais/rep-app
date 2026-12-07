@@ -134,6 +134,29 @@ final class RepLookTests: XCTestCase {
             XCTAssertTrue(phase > 1.1 || phase < 0.05, "rep at \(r) is not near a top")
         }
     }
+
+    func testHoldCountsUpFromWhenItStarts() {
+        let r = RepResult(exercise: "Plank", value: 45, unit: .sec, countUp: true, activeStart: 4, activeEnd: 49)
+        XCTAssertEqual(LookEvaluator.value(r, at: 2), 0)
+        XCTAssertEqual(LookEvaluator.value(r, at: 14.5), 10)
+        XCTAssertEqual(LookEvaluator.value(r, at: 60), 45)
+        XCTAssertEqual(r.graphicLabel, "SEC")
+    }
+
+    /// Fidgeting, then a still hold from 4 s to 16 s, then getting up.
+    func testHoldWindowSkipsGettingIntoPosition() {
+        let step = 1.0 / 15
+        let times = stride(from: 0.0, to: 20.0, by: step).map { $0 }
+        var gen = SeededGenerator(seed: 5)
+        let thumbs: [[Float]?] = times.map { t in
+            let moving = t < 4 || t > 16
+            return (0..<(36 * 64)).map { _ in moving ? Float.random(in: 0...1, using: &gen) : 0.5 + Float.random(in: -0.01...0.01, using: &gen) }
+        }
+        let w = MotionAnalyzer.holdWindow(poses: Array(repeating: nil, count: times.count), thumbs: thumbs, times: times, step: step, shape: .any)
+        XCTAssertNotNil(w)
+        XCTAssertEqual(w!.0, 4, accuracy: 0.6)
+        XCTAssertEqual(w!.1, 16, accuracy: 0.6)
+    }
 }
 
 /// Deterministic random numbers for tests.

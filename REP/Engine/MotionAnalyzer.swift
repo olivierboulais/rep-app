@@ -23,9 +23,17 @@ struct MotionSuggestion: Equatable {
 enum MotionAnalyzer {
     enum Kind {
         case reps
-        case dynamicHold   // keeps moving: battle ropes, sled push
-        case hang          // still, wrists above the head
-        case plank         // still, body horizontal
+        case dynamicHold        // keeps moving: battle ropes, sled push
+        case hold(Shape)        // holds a position still
+    }
+
+    /// What a held position looks like, to tell it from standing still.
+    enum Shape {
+        case hang        // wrists above the head
+        case horizontal  // plank, side plank, hollow hold
+        case inverted    // handstand: feet above the head
+        case bent        // wall sit, deep squat: knees bent
+        case any
     }
 
     /// Body signals a rep can show up in.
@@ -41,9 +49,19 @@ enum MotionAnalyzer {
     static func kind(for exercise: String, unit: LookUnit) -> Kind {
         let e = exercise.lowercased()
         if unit == .reps { return .reps }
+        return holdShape(for: e).map { .hold($0) } ?? .dynamicHold
+    }
+
+    /// Exercises that are held still, and what the position looks like.
+    static func holdShape(for exercise: String) -> Shape? {
+        let e = exercise.lowercased()
         if e.contains("hang") { return .hang }
-        if e.contains("plank") { return .plank }
-        return .dynamicHold
+        if e.contains("plank") || e.contains("hollow") || e.contains("superman") || e.contains("bridge") { return .horizontal }
+        if e.contains("handstand") || e.contains("headstand") { return .inverted }
+        if e.contains("wall sit") || e.contains("squat hold") || e.contains("deep squat") || e.contains("horse") { return .bent }
+        if e.contains("hold") || e.contains("l-sit") || e.contains("static") || e.contains("isometric") { return .any }
+        if let item = ChallengeItem.forExercise(exercise), item.category == .mobility { return .any }
+        return nil
     }
 
     /// Signals that usually carry the movement for an exercise.
@@ -87,7 +105,7 @@ enum MotionAnalyzer {
             if i >= 0, i < actualTimes.count, let actual = try? result.actualTime, actual.isNumeric { actualTimes[i] = actual.seconds }
             if i >= 0, i < poses.count, let image = try? result.image {
                 poses[i] = detectPose(in: image)
-                if case .reps = kind { thumbs[i] = grey(image) }
+                thumbs[i] = grey(image)
             }
         }
 
@@ -122,7 +140,7 @@ enum MotionAnalyzer {
             }
             return MotionSuggestion(unit: .reps, value: Double(reps.count), repTimes: reps)
         }
-        guard poses.compactMap({ $0 }).count >= max(5, poses.count / 3) else { return nil }
+        if case .dynamicHold = kind, poses.compactMap({ $0 }).count < max(5, poses.count / 3) { return nil }
 
         switch kind {
         case .reps:
@@ -131,20 +149,9 @@ enum MotionAnalyzer {
             let energy = motionEnergy(poses)
             guard let w = activeWindow(energy.map { $0 > energyThreshold(energy) }, times: times, step: step) else { return nil }
             return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
-        case .hang:
-            let flags = poses.map { p -> Bool in
-                guard let p, let head = p[.nose] ?? p[.neck], let w = p.mid(.leftWrist, .rightWrist) else { return false }
-                return w.y > head.y
-            }
-            guard let w = activeWindow(smoothFlags(flags), times: times, step: step) else { return nil }
-            return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
-        case .plank:
-            let flags = poses.map { p -> Bool in
-                guard let p, let s = p.mid(.leftShoulder, .rightShoulder), let a = p.mid(.leftAnkle, .rightAnkle) ?? p.mid(.leftKnee, .rightKnee) else { return false }
-                return abs(s.y - a.y) < 0.6 * abs(s.x - a.x)
-            }
-            guard let w = activeWindow(smoothFlags(flags), times: times, step: step) else { return nil }
-            return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
+        case .hold(let shape):
+            guard let w = holdWindow(poses: poses, thumbs: thumbs, times: times, step: step, shape: shape) else { return nil }
+            return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(.down), activeStart: w.0, activeEnd: w.1)
         }
     }
 
@@ -344,6 +351,105 @@ enum MotionAnalyzer {
         guard m > 0 else { return 0 }
         let sd = sqrt(gaps.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(gaps.count))
         return max(0.2, 1 - sd / m)
+    }
+
+    // MARK: Holds
+
+    /// Does this pose look like the held position?
+    static func matches(_ p: Pose, _ shape: Shape) -> Bool {
+        switch shape {
+        case .any: return true
+        case .hang:
+            guard let head = p[.nose] ?? p[.neck], let w = p.mid(.leftWrist, .rightWrist) else { return false }
+            return w.y > head.y
+        case .horizontal:
+            guard let s = p.mid(.leftShoulder, .rightShoulder),
+                  let a = p.mid(.leftAnkle, .rightAnkle) ?? p.mid(.leftKnee, .rightKnee) ?? p.mid(.leftHip, .rightHip) else { return false }
+            return abs(s.y - a.y) < 0.6 * abs(s.x - a.x)
+        case .inverted:
+            guard let head = p[.nose] ?? p[.neck], let a = p.mid(.leftAnkle, .rightAnkle) ?? p.mid(.leftKnee, .rightKnee) else { return false }
+            return a.y > head.y
+        case .bent:
+            guard let k = sideAngle(p, (.leftHip, .leftKnee, .leftAnkle), (.rightHip, .rightKnee, .rightAnkle)) else { return false }
+            return k < 2.4   // knees bent past ~140°
+        }
+    }
+
+    /// The held stretch: the longest still period in the right position,
+    /// so getting into position and breaking the hold aren't timed.
+    static func holdWindow(poses: [Pose?], thumbs: [[Float]?], times: [Double], step: Double, shape: Shape) -> (Double, Double)? {
+        let seen = poses.compactMap { $0 }.count
+        let usePose = seen >= max(5, poses.count / 3)
+        // How much is moving at each moment: the body when it's visible, else the picture.
+        var energy = usePose ? motionEnergy(poses) : pictureEnergy(thumbs)
+        energy = movingAverage(energy, window: max(3, Int((0.5 / step).rounded()) | 1))
+        guard let still = stillThreshold(energy) else { return nil }
+
+        // Still moments, with short wobbles (under 0.7 s) joined in.
+        var flags = energy.map { $0 <= still }
+        let gap = Int((0.7 / step).rounded())
+        var lastTrue = -1
+        for i in flags.indices where flags[i] {
+            if lastTrue >= 0, i - lastTrue > 1, i - lastTrue <= gap { for j in (lastTrue + 1)..<i { flags[j] = true } }
+            lastTrue = i
+        }
+
+        // Candidate stretches of at least 2 s, scored by length and position match.
+        var best: (Int, Int, Double)? = nil
+        var i = 0
+        while i < flags.count {
+            guard flags[i] else { i += 1; continue }
+            var j = i
+            while j + 1 < flags.count && flags[j + 1] { j += 1 }
+            let length = times[j] - times[i]
+            if length >= 2 {
+                var fit = 1.0
+                if usePose && shape != .any {
+                    let span = poses[i...j].compactMap { $0 }
+                    fit = span.isEmpty ? 0.5 : Double(span.filter { matches($0, shape) }.count) / Double(span.count)
+                }
+                let score = length * (fit >= 0.5 ? fit : 0.05)
+                if score > (best?.2 ?? 0) { best = (i, j, score) }
+            }
+            i = j + 1
+        }
+        guard let b = best else { return nil }
+        return (times[b.0], min(times[b.1] + step, times[times.count - 1] + step))
+    }
+
+    /// Frame-to-frame change of the whole picture.
+    static func pictureEnergy(_ thumbs: [[Float]?]) -> [Double] {
+        var out = [Double](repeating: 0, count: thumbs.count)
+        for i in 1..<max(1, thumbs.count) {
+            guard let a = thumbs[i - 1], let b = thumbs[i], a.count == b.count else { continue }
+            var d: Float = 0
+            for k in a.indices { d += abs(a[k] - b[k]) }
+            out[i] = Double(d) / Double(a.count)
+        }
+        if out.count > 1 { out[0] = out[1] }
+        return out
+    }
+
+    /// Splits still from moving (Otsu's method on log motion).
+    static func stillThreshold(_ energy: [Double]) -> Double? {
+        let logs = energy.map { log($0 + 1e-4) }
+        guard let lo = logs.min(), let hi = logs.max(), hi - lo > 0.5 else { return nil }
+        let bins = 64
+        var hist = [Double](repeating: 0, count: bins)
+        for v in logs { hist[min(bins - 1, Int((v - lo) / (hi - lo) * Double(bins)))] += 1 }
+        let total = Double(logs.count)
+        var sumAll = 0.0
+        for (k, h) in hist.enumerated() { sumAll += Double(k) * h }
+        var wB = 0.0, sumB = 0.0, bestVar = -1.0, bestK = 0
+        for k in 0..<bins {
+            wB += hist[k]; if wB == 0 { continue }
+            let wF = total - wB; if wF == 0 { break }
+            sumB += Double(k) * hist[k]
+            let mB = sumB / wB, mF = (sumAll - sumB) / wF
+            let between = wB * wF * (mB - mF) * (mB - mF)
+            if between > bestVar { bestVar = between; bestK = k }
+        }
+        return exp(lo + (Double(bestK) + 0.5) / Double(bins) * (hi - lo)) - 1e-4
     }
 
     // MARK: Signal processing

@@ -118,6 +118,9 @@ struct RepResult: Codable, Hashable {
     var unit: LookUnit = .sec
     /// Optional weight lifted, shown with reps ("25 reps · 35 lb").
     var load: Double? = nil
+    /// Timed sets: count up (holds: 0 → 47) instead of down. Optional so
+    /// older projects still open; nil means count down.
+    var countUp: Bool? = nil
     var loadUnit: LookUnit? = nil
     /// Timed efforts: when the effort starts and ends in the clip.
     var activeStart: Double? = nil
@@ -139,7 +142,10 @@ struct RepResult: Codable, Hashable {
     }
     var summary: String { valueText + " " + unit.short + (loadText.map { " · " + $0 } ?? "") }
     /// The small word under the number: "REPS", or "REPS · 35 LB".
-    var graphicLabel: String { unit.graphicLabel + (loadText.map { " · " + $0.uppercased() } ?? "") }
+    var graphicLabel: String {
+        if unit == .sec && countUp == true { return "SEC" }
+        return unit.graphicLabel + (loadText.map { " · " + $0.uppercased() } ?? "")
+    }
 }
 
 /// A saved look the person can reuse (PRD §20).
@@ -157,6 +163,12 @@ struct LookTemplate: Codable, Hashable, Identifiable {
 enum LookEvaluator {
     static func value(_ r: RepResult, at t: Double) -> Double {
         switch r.unit {
+        case .sec where r.countUp == true:
+            // Holds: count the seconds held, stop at the total.
+            let start = r.activeStart ?? 0
+            if t < start { return 0 }
+            if let end = r.activeEnd, t >= end { return r.value }
+            return min(r.value, (t - start).rounded(.down))
         case .sec:
             let start = r.activeStart ?? 0
             if t < start { return r.value }
