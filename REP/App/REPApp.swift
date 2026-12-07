@@ -55,12 +55,15 @@ enum ScreenshotSetup {
             app.push(.preview(p.id))
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             app.push(.making(p.id))
-        case "home", "studio", "preview", "ready", "watch", "templates", "drafts", "search":
+        case "home", "studio", "studio2", "studio3", "preview", "ready", "watch", "templates", "drafts", "search":
             signIn()
             if store.published.isEmpty { await DemoLibrary.make(store: store) }
             guard let p = store.published.first else { return }
             switch screen {
             case "studio": app.push(.studio(p.id))
+            case "studio2", "studio3":
+                app.studioStartStep = screen == "studio2" ? 2 : 3
+                app.push(.studio(p.id))
             case "preview": app.push(.preview(p.id))
             case "ready": app.push(.ready(p.id))
             case "watch": app.push(.watch(p.id))

@@ -63,6 +63,8 @@ jobs:
           shot home-first 6
           shot home 10
           shot studio 8
+          shot studio2 14
+          shot studio3 10
           shot preview 8
           shot ready 8
           shot templates 8

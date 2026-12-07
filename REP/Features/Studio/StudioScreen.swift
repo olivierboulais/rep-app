@@ -63,6 +63,8 @@ struct StudioScreen: View {
     @FocusState private var typing: Bool
     @State private var tapping = false
     @State private var marks: [Double] = []
+    @State private var muted = false
+    @State private var lookTab = "Style"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -97,9 +99,10 @@ struct StudioScreen: View {
                             .allowsHitTesting(false)
                     }
                 }
+                .overlay(alignment: .topTrailing) { soundButton }
                 .position(x: geo.size.width / 2, y: geo.size.height / 2)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
 
             Timeline(playback: playback, result: result)
                 .padding(.horizontal, 24).padding(.top, 10)
@@ -162,14 +165,12 @@ struct StudioScreen: View {
                     set: { setKind($0) }), size: 16)
             }
 
-            countLine
-
             if result.unit == .reps {
                 repsEditor
             } else {
                 HStack(spacing: 18) {
                     stepButton("minus") { bump(-1) }
-                    Text(result.valueText).font(AppFont.mono(44, light: true)).frame(minWidth: 96)
+                    Text(result.valueText).font(AppFont.mono(40, light: true)).frame(minWidth: 96)
                         .contentTransition(.numericText())
                     stepButton("plus") { bump(1) }
                     Spacer()
@@ -182,50 +183,38 @@ struct StudioScreen: View {
                 if result.unit == .sec { timingRow }
             }
 
+            countLine
+
             CreamButton(title: "Next", height: 52) { goTo(3) }
-                .padding(.top, 2)
         }
     }
 
     /// Reps: the count, the pace and the set time, with two ways to fix
     /// the count: − / + for one or two, or tap along to recount it all.
     private var repsEditor: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 14) {
                 stepButton("minus") { removeRep() }
                 VStack(spacing: 0) {
-                    Text(result.valueText).font(AppFont.mono(44, light: true))
+                    Text(result.valueText).font(AppFont.mono(40, light: true))
                         .contentTransition(.numericText())
                     Text("REPS").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
                 }
                 .frame(minWidth: 72)
                 stepButton("plus") { addRep() }
                 Spacer()
-                if let s = RepMarks.stats(result) {
-                    VStack(alignment: .trailing, spacing: 6) {
-                        statLine("\(s.perMinute)", "/ MIN")
-                        statLine(mmss(s.setTime), "SET")
-                    }
+                Button { startTapping() } label: {
+                    Label("Tap along", systemImage: "hand.tap")
+                        .font(AppFont.ui(15)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 14).frame(height: 40)
+                        .overlay(Capsule().stroke(Theme.outline))
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Play the video and tap each rep to recount")
             }
             .accessibilityElement(children: .contain)
 
-            Button { startTapping() } label: {
-                Label(result.repTimes.isEmpty ? "Tap along to count" : "Recount by tapping along", systemImage: "hand.tap")
-                    .font(AppFont.ui(16)).foregroundStyle(Theme.text)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .overlay(Capsule().stroke(Theme.outline))
-            }
-            .buttonStyle(.plain)
-
             weightRow
-        }
-    }
-
-    private func statLine(_ value: String, _ label: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(value).font(AppFont.mono(17))
-            Text(label).font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
         }
     }
 
@@ -241,27 +230,26 @@ struct StudioScreen: View {
         case .found:
             HStack(spacing: 6) {
                 Image(systemName: "sparkles").foregroundStyle(Theme.guide)
-                Text(foundText).font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                Text(foundText).font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 Spacer()
                 Button("Count again") { Task { await runDetection(force: true) } }
                     .font(AppFont.ui(14)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
             }
         case .none:
             HStack {
-                Text("Couldn't count this clip. Set your number below.").font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                Text("Couldn't count this clip. Set it by hand.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 Spacer()
                 Button("Try again") { Task { await runDetection(force: true) } }
                     .font(AppFont.ui(14)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
             }
         case .idle:
-            Text(result.unit == .kg || result.unit == .lb ? "The weight stays on screen for the whole video." : "Set your number below.")
-                .font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
+            EmptyView()
         }
     }
 
     private var foundText: String {
         guard let s = suggestion else { return "" }
-        if s.unit == .reps { return "We counted \(Int(s.value)). Ticks below mark each rep." }
+        if s.unit == .reps { return "Counted for you. Ticks mark each rep." }
         if let a = s.activeStart, let b = s.activeEnd {
             let what = MotionAnalyzer.holdShape(for: result.exercise) != nil ? "held" : "of work"
             return "\(Int(s.value)) sec \(what), \(mmss(a)) → \(mmss(b))"
@@ -324,25 +312,28 @@ struct StudioScreen: View {
         .foregroundStyle(Theme.text)
     }
 
+    /// Start, end and clock direction on one row. Scrub, then tap Start or End.
     private var timingRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                timeButton("Counter starts", result.activeStart ?? 0) {
-                    playback.pause()
-                    result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5)
-                }
-                timeButton("Ends", result.activeEnd ?? playback.duration) {
-                    playback.pause()
-                    result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
-                }
+        HStack(spacing: 8) {
+            timeButton("Start", result.activeStart ?? 0) {
+                playback.pause()
+                result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5)
             }
-            HStack(spacing: 8) {
-                Text("Clock").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                Chip(title: "Counts up", selected: result.countUp == true, small: true) { result.countUp = true }
-                Chip(title: "Counts down", selected: result.countUp != true, small: true) { result.countUp = nil }
+            timeButton("End", result.activeEnd ?? playback.duration) {
+                playback.pause()
+                result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
             }
-            Text("Scrub the video to where your set starts, then tap Counter starts.")
-                .font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+            Spacer(minLength: 0)
+            Button {
+                result.countUp = result.countUp == true ? nil : true
+            } label: {
+                Label(result.countUp == true ? "Up" : "Down", systemImage: result.countUp == true ? "arrow.up" : "arrow.down")
+                    .font(AppFont.ui(14)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, 12).frame(height: 40)
+                    .overlay(Capsule().stroke(Theme.outline))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(result.countUp == true ? "Clock counts up" : "Clock counts down")
         }
     }
 
@@ -393,30 +384,47 @@ struct StudioScreen: View {
     /// Shows a time; tapping it sets it to where the video is paused.
     private func timeButton(_ label: String, _ t: Double, set: @escaping () -> Void) -> some View {
         Button(action: set) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label.uppercased()).font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
-                Text(mmss(t)).font(AppFont.mono(17))
-                Text("Tap to set here").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+            HStack(spacing: 6) {
+                Text(label).font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                Text(mmss(t)).font(AppFont.mono(15))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule))
+            .padding(.horizontal, 12).frame(height: 40)
+            .overlay(Capsule().stroke(Theme.outline))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.text)
+        .accessibilityHint("Sets the \(label.lowercased()) to where the video is paused")
     }
 
+    /// The look, one choice at a time: pick a tab, then a row of options.
     private var lookStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Make it yours").font(AppFont.ui(24, .light))
-            Text("Drag it on the video. Pinch or slide to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-            HStack(spacing: 12) {
-                Image(systemName: "textformat.size.smaller").foregroundStyle(Theme.secondary)
-                Slider(value: $look.scale, in: 0.5...2.4)
-                Image(systemName: "textformat.size.larger").foregroundStyle(Theme.secondary)
+            HStack(alignment: .firstTextBaseline) {
+                Text("Make it yours").font(AppFont.ui(24, .light))
+                Spacer()
+                Text("Drag or pinch it").font(AppFont.ui(13)).foregroundStyle(Theme.secondary)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Size")
+            TextTabs(items: ["Style", "Colour", "Label", "Behind"], selection: $lookTab, size: 16)
+            Group {
+                switch lookTab {
+                case "Colour": colourRow
+                case "Label": labelRow
+                case "Behind": behindRow
+                default: styleRow
+                }
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            CreamButton(title: "Preview →", height: 52) {
+                typing = false
+                playback.pause()
+                persistSound()
+                app.push(.preview(projectID))
+            }
+        }
+    }
+
+    private var styleRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(LookStyle.available(forChallenge: result.senderValue != nil)) { s in
@@ -425,18 +433,34 @@ struct StudioScreen: View {
                 }
             }
             HStack(spacing: 12) {
-                Text("Colour").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                ForEach(RepLook.palette, id: \.name) { item in
-                    Button { look.color = item.color } label: {
-                        Circle().fill(Color(item.color)).frame(width: 24, height: 24)
-                            .overlay(Circle().stroke(Theme.text, lineWidth: look.color == item.color ? 2 : 0).padding(-3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.name)
-                }
+                Image(systemName: "textformat.size.smaller").foregroundStyle(Theme.secondary)
+                Slider(value: $look.scale, in: 0.5...2.4)
+                Image(systemName: "textformat.size.larger").foregroundStyle(Theme.secondary)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Size")
+        }
+    }
+
+    private var colourRow: some View {
+        HStack(spacing: 16) {
+            ForEach(RepLook.palette, id: \.name) { item in
+                Button { look.color = item.color } label: {
+                    Circle().fill(Color(item.color)).frame(width: 30, height: 30)
+                        .overlay(Circle().stroke(Theme.outline, lineWidth: 1))
+                        .overlay(Circle().stroke(Theme.text, lineWidth: look.color == item.color ? 2 : 0).padding(-4))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.name)
+                .accessibilityAddTraits(look.color == item.color ? .isSelected : [])
+            }
+        }
+        .padding(.leading, 4)
+    }
+
+    private var labelRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("Label").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 ForEach(LabelMode.allCases) { m in
                     Chip(title: m.title, selected: look.labelMode == m, small: true) {
                         look.labelMode = m
@@ -444,28 +468,49 @@ struct StudioScreen: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
-                Text("Behind").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                ForEach(RepLook.Backdrop.allCases) { b in
-                    Chip(title: b.title, selected: look.backdrop == b, small: true) { look.backdrop = b }
-                }
-            }
             if look.labelMode == .custom {
                 TextField("", text: $look.customLabel, prompt: Text("Your label, up to 24 characters").foregroundStyle(Theme.secondary))
                     .font(AppFont.ui(17))
                     .focused($typing)
                     .submitLabel(.done)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                     .overlay(alignment: .bottom) { Rule() }
                     .onChange(of: look.customLabel) { _, v in if v.count > 24 { look.customLabel = String(v.prefix(24)) } }
             }
-            CreamButton(title: "Preview →", height: 52) {
-                typing = false
-                playback.pause()
-                app.push(.preview(projectID))
-            }
-            .padding(.top, 2)
         }
+    }
+
+    private var behindRow: some View {
+        HStack(spacing: 8) {
+            ForEach(RepLook.Backdrop.allCases) { b in
+                Chip(title: b.title, selected: look.backdrop == b, small: true) { look.backdrop = b }
+            }
+        }
+    }
+
+    /// Sound on or off, right on the video, from the first step.
+    private var soundButton: some View {
+        Button {
+            muted.toggle()
+            playback.player.isMuted = muted
+            persistSound()
+        } label: {
+            Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 14)).foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(.black.opacity(0.45), in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(6)
+        .accessibilityLabel(muted ? "Sound off" : "Sound on")
+    }
+
+    private func persistSound() {
+        guard loaded else { return }
+        let m = muted
+        store.update(projectID) { $0.media?.audioEnabled = !m }
     }
 
     // MARK: Pieces
@@ -572,9 +617,12 @@ struct StudioScreen: View {
         loaded = true
         look = p.look ?? RepLook()
         result = p.result ?? RepResult()
+        muted = !(p.media?.audioEnabled ?? true)
         playback.load(url: url)
+        playback.player.isMuted = muted
         // Challenge attempts already know the exercise.
         if result.challengeID != nil { step = 2 }
+        if let st = app.studioStartStep { step = st; app.studioStartStep = nil }
         if app.detectOnOpen.contains(projectID) {
             app.detectOnOpen.remove(projectID)
             if step == 2 { await runDetection(force: true) }
@@ -718,25 +766,7 @@ struct PreviewScreen: View {
                 .padding(.horizontal, 16)
                 .onTapGesture { playback.togglePlay() }
 
-            HStack(spacing: 8) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(LookStyle.available(forChallenge: result.senderValue != nil)) { s in
-                            Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
-                        }
-                    }
-                }
-                Button { muted.toggle(); playback.player.isMuted = muted } label: {
-                    Image(systemName: muted ? "speaker.slash" : "speaker.wave.2")
-                        .font(.system(size: 17, weight: .light)).foregroundStyle(Theme.text)
-                        .frame(width: 40, height: 34).overlay(Capsule().stroke(Theme.outline))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(muted ? "Sound off" : "Sound on")
-            }
-            .padding(.horizontal, 16).padding(.top, 14)
-
-            // The number is set in Studio step 2; Edit goes back there.
+            // Everything was set in the three steps; Edit goes back there.
             CreamButton(title: "Make video →") {
                 playback.pause()
                 save()
@@ -755,15 +785,13 @@ struct PreviewScreen: View {
             playback.player.isMuted = muted
             playback.togglePlay()
         }
-        .onChange(of: look) { _, _ in save() }
-        .onChange(of: result) { _, _ in save() }
         .onDisappear { playback.pause() }
     }
 
     private func save() {
         guard loaded else { return }
-        let l = look, r = result, m = muted
-        store.update(projectID) { $0.look = l; $0.result = r; $0.media?.audioEnabled = !m }
+        let l = look, r = result
+        store.update(projectID) { $0.look = l; $0.result = r }
     }
 }
 

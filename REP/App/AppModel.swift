@@ -72,6 +72,8 @@ final class AppModel {
     /// Opens the camera for a challenge attempt.
     var camera = false
     /// Projects that should run detection when Studio opens.
+    /// Screenshots only: open Studio on this step.
+    var studioStartStep: Int?
     var detectOnOpen: Set<UUID> = []
 
     enum PickPurpose: Equatable {
