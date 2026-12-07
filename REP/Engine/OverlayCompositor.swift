@@ -49,6 +49,10 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
     // until iOS closes the app on long or 4K clips.
     private let queue = DispatchQueue(label: "rep.compositor", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private var cancelled = false
+    // The v5 graphic only changes when its number or ring does, so it's drawn
+    // once per change and reused for every frame in between.
+    private var overlayKey = ""
+    private var overlayImage: CIImage?
 
     func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
 
@@ -92,9 +96,24 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
         image = image.transformed(by: CGAffineTransform(translationX: (size.width - image.extent.width) / 2,
                                                          y: (size.height - image.extent.height) / 2))
         let background = CIImage(color: .black).cropped(to: canvas)
-        ciContext.render(image.composited(over: background).cropped(to: canvas), to: output, bounds: canvas, colorSpace: colorSpace)
+        var frame = image.composited(over: background).cropped(to: canvas)
 
-        // 2. Graphics on top, drawn straight into the output buffer.
+        // v5 graphic: cached image composited on the GPU in the same pass.
+        if let look = instruction.scene.look, let result = instruction.scene.result {
+            let t = request.compositionTime.seconds
+            let key = "\(size.width)x\(size.height)|\(LookEvaluator.value(result, at: t))|\(LookEvaluator.progress(result, at: t))"
+            if key != overlayKey || overlayImage == nil {
+                overlayImage = drawLook(look, result, at: t, watermark: instruction.scene.watermark, size: size)
+                overlayKey = key
+            }
+            if let overlay = overlayImage { frame = overlay.composited(over: frame) }
+            ciContext.render(frame, to: output, bounds: canvas, colorSpace: colorSpace)
+            return output
+        }
+
+        ciContext.render(frame, to: output, bounds: canvas, colorSpace: colorSpace)
+
+        // 2. Widget layers (older projects) drawn straight into the output buffer.
         CVPixelBufferLockBaseAddress(output, [])
         defer { CVPixelBufferUnlockBaseAddress(output, []) }
         guard let ctx = CGContext(data: CVPixelBufferGetBaseAddress(output),
@@ -111,6 +130,19 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
         let renderer = OverlayRenderer(canvasSize: CGSize(width: ctx.width, height: ctx.height))
         renderer.draw(instruction.scene, at: request.compositionTime.seconds, in: ctx)
         return output
+    }
+
+    /// Draws the graphic (and watermark) on a transparent canvas.
+    private func drawLook(_ look: RepLook, _ result: RepResult, at t: Double, watermark: Bool, size: CGSize) -> CIImage? {
+        let w = Int(size.width), h = Int(size.height)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: 1, y: -1)
+        let renderer = LookRenderer(canvasSize: size)
+        renderer.draw(look, result, at: t, in: ctx)
+        if watermark { renderer.drawWatermark(in: ctx) }
+        return ctx.makeImage().map { CIImage(cgImage: $0) }
     }
 
     /// Maps a track's preferredTransform to an image orientation.
