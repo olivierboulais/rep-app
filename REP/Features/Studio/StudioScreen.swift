@@ -767,7 +767,7 @@ struct PreviewScreen: View {
                 .onTapGesture { playback.togglePlay() }
 
             // Everything was set in the three steps; Edit goes back there.
-            CreamButton(title: "Make video →") {
+            CreamButton(title: "Publish →") {
                 playback.pause()
                 save()
                 app.push(.making(projectID))
@@ -816,7 +816,7 @@ struct MakingScreen: View {
             }
             .frame(width: 168, height: 168)
             .animation(.linear(duration: 0.15), value: progress)
-            Text(failed == nil ? "Making your video" : "That didn't work").font(AppFont.ui(24, .light))
+            Text(failed == nil ? "Publishing your video" : "That didn't work").font(AppFont.ui(24, .light))
             Text(failed ?? "Keep REP open. It's all done on your phone.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center).padding(.horizontal, 30)
             Spacer()
@@ -887,7 +887,7 @@ struct ReadyScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .padding(.horizontal, 40)
 
-            Text("Your video is ready").font(AppFont.ui(28, .light)).padding(.top, 18)
+            Text("Published").font(AppFont.ui(28, .light)).padding(.top, 18)
             if let r = project?.result {
                 Text("\(r.exercise) · \(r.summary)").font(AppFont.ui(15)).foregroundStyle(Theme.secondary).padding(.top, 4)
             }

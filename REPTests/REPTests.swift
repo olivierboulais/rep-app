@@ -177,6 +177,15 @@ final class ChallengeLinkCodecTests: XCTestCase {
         XCTAssertThrowsError(try ChallengeLinkCodec.decode(URL(string: "https://example.org/c?p=abc")!))
     }
 
+    /// A challenge can be shared before the sender has done it: the target travels, no result.
+    func testSharesAChallengeWithoutAResult() throws {
+        var payload = ChallengePayload.demo
+        payload.senderResult = nil
+        let decoded = try ChallengeLinkCodec.decode(try ChallengeLinkCodec.url(for: payload))
+        XCTAssertNil(decoded.senderResult)
+        XCTAssertEqual(decoded.challenge.suggestedTarget, payload.challenge.suggestedTarget)
+    }
+
     func testRejectsGarbage() {
         let url = URL(string: "https://\(ChallengeLinkCodec.host)/c?p=not-base64-json")!
         XCTAssertThrowsError(try ChallengeLinkCodec.decode(url))

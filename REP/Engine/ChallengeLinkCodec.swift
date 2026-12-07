@@ -8,7 +8,8 @@ struct ChallengePayload: Codable, Equatable {
     var v: Int = ChallengePayload.currentVersion
     var challenge: Challenge
     var senderName: String?
-    var senderResult: Double
+    /// Nil when the challenge is shared before the sender has done it.
+    var senderResult: Double?
     var collection: GraphicsCollection
     var accent: RGBAColor
     /// The sender's layout, so the recipient can "Make it yours".
@@ -61,7 +62,8 @@ enum ChallengeLinkCodec {
     }
 
     static func validate(_ p: ChallengePayload) throws {
-        let validResult = p.senderResult.isFinite && p.senderResult >= 0 && p.senderResult < 100_000
+        let validResult = (p.senderResult.map { $0.isFinite && $0 >= 0 && $0 < 100_000 } ?? true)
+            && p.challenge.suggestedTarget.isFinite && p.challenge.suggestedTarget >= 0 && p.challenge.suggestedTarget < 100_000
         let validText = p.challenge.title.count <= 60 && p.challenge.exercise.count <= 40
             && (p.senderName?.count ?? 0) <= 40 && p.challenge.rules.count <= 8 && p.challenge.rules.allSatisfy { $0.count <= 140 }
         let validLayers = p.layers.count <= 12 && p.layers.allSatisfy { layer in
