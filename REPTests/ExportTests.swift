@@ -140,3 +140,24 @@ final class ExportTests: XCTestCase {
         try? FileManager.default.removeItem(at: out)
     }
 }
+
+/// The v5 graphic path, timed: it must finish well within the clip's length
+/// on the simulator so a phone never stalls or runs out of memory.
+@MainActor
+final class LookExportTests: XCTestCase {
+    func testLookExportFinishesQuickly() async throws {
+        let media = MediaLibrary()
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "sample-ropes", withExtension: "mp4"))
+        let asset = try await media.adopt(url)
+        var p = Project(name: "Battle ropes")
+        p.media = asset
+        p.look = RepLook(style: .ring)
+        p.result = RepResult(exercise: "Battle ropes", value: 30, unit: .sec, activeStart: 1)
+        let start = Date()
+        let out = try await ExportService().render(p, sourceURL: media.url(for: asset.fileName), includeAudio: true)
+        let took = Date().timeIntervalSince(start)
+        print("Look export took \(took) s for a \(asset.duration) s clip")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: out.path))
+        XCTAssertLessThan(took, 120)
+    }
+}

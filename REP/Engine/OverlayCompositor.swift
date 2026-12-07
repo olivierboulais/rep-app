@@ -2,6 +2,7 @@ import AVFoundation
 import CoreImage
 import CoreGraphics
 import ImageIO
+import Metal
 
 /// Carries the scene for one export into the compositor.
 final class OverlayInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
@@ -36,9 +37,17 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
     ]
 
-    private let ciContext = CIContext(options: [.cacheIntermediates: false])
+    // GPU-backed when available; the CPU path is far too slow for 1080p frames.
+    private let ciContext: CIContext = {
+        if let device = MTLCreateSystemDefaultDevice() {
+            return CIContext(mtlDevice: device, options: [.cacheIntermediates: false])
+        }
+        return CIContext(options: [.cacheIntermediates: false])
+    }()
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-    private let queue = DispatchQueue(label: "rep.compositor")
+    // Drain autoreleased frame objects after every frame, or memory climbs
+    // until iOS closes the app on long or 4K clips.
+    private let queue = DispatchQueue(label: "rep.compositor", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private var cancelled = false
 
     func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
@@ -54,11 +63,13 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
                 request.finishCancelledRequest()
                 return
             }
-            do {
-                let frame = try self.render(request)
-                request.finish(withComposedVideoFrame: frame)
-            } catch {
-                request.finish(with: error)
+            autoreleasepool {
+                do {
+                    let frame = try self.render(request)
+                    request.finish(withComposedVideoFrame: frame)
+                } catch {
+                    request.finish(with: error)
+                }
             }
         }
     }

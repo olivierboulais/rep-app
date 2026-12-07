@@ -562,6 +562,9 @@ struct MakingScreen: View {
         .padding(.bottom, 12)
         .bareScreen()
         .task { await make() }
+        // Locking the phone stops the export, so keep the screen on while it runs.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: exporter.state) { _, s in if case .exporting(let p) = s { progress = p } }
     }
 

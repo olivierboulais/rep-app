@@ -193,7 +193,6 @@ struct LookRenderer {
         ctx.saveGState()
         ctx.translateBy(x: origin.x, y: origin.y)
         ctx.setShadow(offset: .zero, blur: 6 * k, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.45))
-        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
 
         var bottom: CGFloat = 0
         switch look.style {
@@ -259,7 +258,6 @@ struct LookRenderer {
             run.draw(at: CGPoint(x: x, y: bottom + 10 * k + TextRun.capHeight(font)), in: ctx)
         }
 
-        ctx.endTransparencyLayer()
         ctx.restoreGState()
     }
 
@@ -278,9 +276,17 @@ struct LookRenderer {
 
 extension FontBook {
     /// Any bundled font by PostScript name.
+    /// Cached: creating a CTFont every frame is slow.
     static func named(_ name: String, size: CGFloat) -> CTFont {
-        CTFontCreateWithName(name as CFString, size, nil)
+        let key = "\(name)-\(Int(size * 10))"
+        namedLock.lock(); defer { namedLock.unlock() }
+        if let hit = namedCache[key] { return hit }
+        let font = CTFontCreateWithName(name as CFString, size, nil)
+        namedCache[key] = font
+        return font
     }
+    private static let namedLock = NSLock()
+    nonisolated(unsafe) private static var namedCache: [String: CTFont] = [:]
 }
 
 // MARK: - Wordmark
