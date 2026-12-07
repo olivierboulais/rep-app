@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["54ZRD6NU2J.com.olivierboulais.rep"],
+        "components": [
+          { "/": "/rep-app/c/*", "comment": "Challenge links open REP" }
+        ]
+      }
+    ]
+  }
+}

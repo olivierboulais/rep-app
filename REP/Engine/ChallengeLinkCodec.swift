@@ -18,6 +18,8 @@ struct ChallengePayload: Codable, Equatable {
     /// True when this is someone's answer to your challenge: senderName and
     /// senderResult are then theirs. Nil for a challenge.
     var reply: Bool? = nil
+    /// The photo to show (a library cover name, e.g. "pushups").
+    var cover: String? = nil
 }
 
 /// Encodes a challenge into a compact URL and validates incoming ones.
@@ -77,7 +79,8 @@ enum ChallengeLinkCodec {
                 && (0.1...5).contains(layer.transform.scale) && layer.data.repMarks.count <= 1000
                 && layer.data.text.count <= 120 && layer.data.label.count <= 40
         }
-        guard validResult, validText, validLayers else { throw DecodeError.invalidValues }
+        let validCover = p.cover.map { c in c.count <= 40 && c.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-") } } ?? true
+        guard validResult, validText, validLayers, validCover else { throw DecodeError.invalidValues }
     }
 
     static func base64URL(_ data: Data) -> String {

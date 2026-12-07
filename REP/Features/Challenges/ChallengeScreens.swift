@@ -320,6 +320,8 @@ struct ChallengeDetailScreen: View {
             }
             .bareScreen()
             .sheet(item: $playing) { e in FriendVideoSheet(entry: e, unit: c.unit) }
+            .task(id: challengeID) { await refresh(c) }
+            .refreshable { await refresh(c) }
             .confirmationDialog("Delete \(c.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { CustomChallenges.shared.delete(c.id); app.pop() }
             }
@@ -355,7 +357,7 @@ struct ChallengeDetailScreen: View {
                     Text("\(i + 1)").font(AppFont.mono(15)).foregroundStyle(Theme.secondary).frame(width: 20, alignment: .leading)
                     Text(r.name).font(AppFont.ui(17)).foregroundStyle(r.isYou ? Theme.text : Theme.soft).lineLimit(1)
                     Spacer()
-                    if let e = r.entry, e.videoFile == nil {
+                    if let e = r.entry, !e.hasVideo, e.remoteID == nil {
                         Button { app.openLibrary(purpose: .friendVideo(e.id)) } label: {
                             Label("Add video", systemImage: "plus").font(AppFont.ui(13)).foregroundStyle(Theme.text)
                                 .padding(.horizontal, 10).frame(height: 30).overlay(Capsule().stroke(Theme.outline))
@@ -366,11 +368,7 @@ struct ChallengeDetailScreen: View {
                     Text(c.text(r.result)).font(AppFont.mono(17))
                 }
                 .frame(minHeight: 36)
-                .contextMenu {
-                    if let e = r.entry {
-                        Button("Remove \(e.name)", role: .destructive) { board.remove(e.id) }
-                    }
-                }
+                .contextMenu { if let e = r.entry { friendMenu(e) } }
             }
         }
     }
@@ -378,7 +376,7 @@ struct ChallengeDetailScreen: View {
     /// Everyone's videos: yours, and the ones you added for friends.
     @ViewBuilder private func videoStrip(_ c: ChallengeItem) -> some View {
         let mine = videos(c)
-        let theirs = board.entries(for: c.id).filter { $0.videoFile != nil }
+        let theirs = board.entries(for: c.id).filter(\.hasVideo)
         if !mine.isEmpty || !theirs.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text("VIDEOS").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
@@ -389,13 +387,61 @@ struct ChallengeDetailScreen: View {
                                 .buttonStyle(.plain)
                         }
                         ForEach(theirs) { e in
-                            Button { playing = e } label: { clipCard(url: e.videoFile.map { store.media.url(for: $0) }, name: e.name, value: c.text(e.result)) }
+                            Button { playing = e } label: { friendCard(e, value: c.text(e.result)) }
                                 .buttonStyle(.plain)
+                                .contextMenu { friendMenu(e) }
                         }
                     }
                 }
                 .scrollClipDisabled()
             }
+        }
+    }
+
+    /// Brings in everyone's results from the server for this challenge.
+    private func refresh(_ c: ChallengeItem) async {
+        let backend = Backend.shared
+        guard backend.isAvailable, backend.userID != nil else { return }
+        for sid in board.serverIDs(for: c.id) {
+            if let list = try? await backend.entries(challengeID: sid) {
+                board.merge(list, into: c.id, me: backend.userID)
+            }
+        }
+    }
+
+    @ViewBuilder private func friendMenu(_ e: ChallengeBoard.Entry) -> some View {
+        if let rid = e.remoteID, let uid = e.userID {
+            Button("Report video", systemImage: "flag") {
+                Task {
+                    try? await Backend.shared.report(entryID: rid, userID: uid, reason: "Reported from the challenge page")
+                    board.remove(e.id)
+                    app.say("Thanks. We'll take a look.")
+                }
+            }
+            Button("Block \(e.name)", systemImage: "hand.raised", role: .destructive) {
+                Task {
+                    try? await Backend.shared.block(userID: uid)
+                    board.removeAll(fromUser: uid)
+                    app.say("\(e.name) is blocked")
+                }
+            }
+        } else {
+            Button("Remove \(e.name)", systemImage: "trash", role: .destructive) { board.remove(e.id) }
+        }
+    }
+
+    @ViewBuilder private func friendCard(_ e: ChallengeBoard.Entry, value: String) -> some View {
+        if let file = e.videoFile {
+            clipCard(url: store.media.url(for: file), name: e.name, value: value)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                RemoteThumb(path: e.videoPath)
+                    .frame(width: 110, height: 110 * 16 / 9)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                Text(e.name).font(AppFont.ui(14)).lineLimit(1)
+                Text(value).font(AppFont.mono(12)).foregroundStyle(Theme.secondary)
+            }
+            .frame(width: 110, alignment: .leading)
         }
     }
 
@@ -445,6 +491,7 @@ struct ChallengeDetailScreen: View {
 struct ReceivedScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(ProjectStore.self) private var store
+    @State private var signingIn = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -453,7 +500,7 @@ struct ReceivedScreen: View {
                 let unit = unit(for: payload.challenge.metric)
                 let item = ChallengeItem.find(payload.challenge.id)
                 ZStack(alignment: .bottomLeading) {
-                    FillImage(image: item?.coverImage ?? BundleMedia.image("cover-ropes"))
+                    FillImage(image: item?.coverImage ?? payload.cover.flatMap { BundleMedia.image("cover-" + $0) } ?? BundleMedia.image("cover-ropes"))
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(payload.reply == true ? "\((payload.senderName ?? "A friend").uppercased()) TOOK ON YOUR CHALLENGE"
@@ -491,8 +538,12 @@ struct ReceivedScreen: View {
                     CreamButton(title: "See the scoreboard") { addReply(payload) }
                         .padding(.horizontal, 16)
                 } else {
-                    CreamButton(title: "Accept") { accept(payload) }
-                        .padding(.horizontal, 16)
+                    CreamButton(title: "Accept") {
+                        // Taking on a friend's challenge needs an account, so results can travel both ways.
+                        if Backend.shared.isAvailable && !Backend.shared.isSignedIn { signingIn = true } else { accept(payload) }
+                    }
+                    .padding(.horizontal, 16)
+                    .sheet(isPresented: $signingIn) { SignInSheet { accept(payload) } }
                 }
                 Button("Not now") { store.incomingChallenge = nil; app.pop() }
                     .font(AppFont.ui(16)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
@@ -516,7 +567,7 @@ struct ReceivedScreen: View {
 
     /// A friend's answer to your challenge: their score goes on its scoreboard.
     private func addReply(_ payload: ChallengePayload) {
-        CustomChallenges.shared.keepReceived(payload.challenge, from: nil)
+        CustomChallenges.shared.keepReceived(payload.challenge, from: nil, cover: payload.cover)
         if let r = payload.senderResult {
             ChallengeBoard.shared.record(challengeID: payload.challenge.id, name: payload.senderName ?? "A friend", result: r)
         }
@@ -527,7 +578,7 @@ struct ReceivedScreen: View {
     private func accept(_ payload: ChallengePayload) {
         let u = unit(for: payload.challenge.metric)
         // Keep the challenge, and the sender's score, so it's all on its page later.
-        CustomChallenges.shared.keepReceived(payload.challenge, from: payload.senderName ?? "a friend")
+        CustomChallenges.shared.keepReceived(payload.challenge, from: payload.senderName ?? "a friend", cover: payload.cover)
         if let r = payload.senderResult {
             ChallengeBoard.shared.record(challengeID: payload.challenge.id, name: payload.senderName ?? "A friend", result: r)
         }
@@ -597,6 +648,7 @@ struct FriendVideoSheet: View {
     let unit: LookUnit
     @Environment(ProjectStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var remote: URL?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -609,11 +661,33 @@ struct FriendVideoSheet: View {
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .light)).frame(width: 44, height: 44) }
                     .buttonStyle(.plain).foregroundStyle(Theme.text).accessibilityLabel("Close")
             }
-            LoopingVideo(url: entry.videoFile.map { store.media.url(for: $0) }, gravity: .resizeAspect, muted: false)
+            LoopingVideo(url: entry.videoFile.map { store.media.url(for: $0) } ?? remote, gravity: .resizeAspect, muted: false)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay { if entry.videoFile == nil && remote == nil { ProgressView().tint(Theme.text) } }
+        }
+        .task {
+            if entry.videoFile == nil, let path = entry.videoPath { remote = try? await Backend.shared.videoURL(path: path) }
         }
         .padding(16)
         .background(Theme.sheet.ignoresSafeArea())
         .presentationDragIndicator(.visible)
+    }
+}
+
+/// A still from a challenge video on the server.
+struct RemoteThumb: View {
+    let path: String?
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            FillImage(image: image)
+            if image == nil { Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(Theme.secondary) }
+        }
+        .background(Theme.sheet)
+        .task(id: path) {
+            guard let path, let url = try? await Backend.shared.videoURL(path: path) else { return }
+            image = await Thumbnails.shared.image(for: url)
+        }
     }
 }

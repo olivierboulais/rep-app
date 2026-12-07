@@ -105,12 +105,17 @@ struct IntroFlow: View {
             .id(page)
             .transition(.opacity)
 
+        case .account where Backend.shared.isAvailable:
+            SignInPanel(title: "Create your account",
+                        subtitle: "Make videos, send challenges and see your friends' results.") {
+                finishAccount(session.account ?? "apple")
+            }
+
         case .account:
             VStack(alignment: .leading, spacing: 12) {
                 Text("Create your account").font(AppFont.ui(34, .light)).foregroundStyle(Theme.text)
-                Text("Your videos stay on your phone.").font(AppFont.ui(17)).foregroundStyle(Theme.soft).padding(.bottom, 26)
+                Text("Your videos stay on your phone until you share a challenge.").font(AppFont.ui(17)).foregroundStyle(Theme.soft).padding(.bottom, 26)
                 CreamButton(title: "Continue with Apple", systemImage: "apple.logo") { finishAccount("apple") }
-                OutlineButton(title: "Continue with Google") { finishAccount("google") }
                 OutlineButton(title: "Continue with email", systemImage: "envelope") { step = .email(login: false) }
                 HStack(spacing: 4) {
                     Text("Already have an account?").foregroundStyle(Theme.secondary)

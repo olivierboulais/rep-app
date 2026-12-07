@@ -165,11 +165,12 @@ struct ProfileScreen: View {
         } message: { Text("Shown on challenges you send.") }
         .confirmationDialog("Log out of REP?", isPresented: $confirmLogout, titleVisibility: .visible) {
             Button("Log out", role: .destructive) {
+                Task { await Backend.shared.signOut() }
                 session.signOut()
                 app.popToRoot()
                 app.phase = .intro
             }
-        } message: { Text("Your videos stay on this phone.") }
+        } message: { Text("Your videos stay on this phone. Challenges you shared stay on the scoreboard.") }
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
@@ -311,10 +312,12 @@ struct AccountPage: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 32)
-            note("Removes your profile, videos, drafts, templates and challenge history from this phone. Videos you saved to Photos stay there.")
+            note("Removes your account, and the results and videos you shared in challenges, from REP's server, and your profile, videos, drafts, templates and challenge history from this phone. Videos you saved to Photos stay there.")
         }
         .confirmationDialog("Delete your account and everything in REP?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete everything", role: .destructive) {
+                // Server first (your results, videos and account), then this phone.
+                Task { try? await Backend.shared.deleteAccount() }
                 for p in store.projects { store.media.delete("made-\(p.id.uuidString).mp4") }
                 store.clearAll()
                 for t in shelf.items { shelf.delete(t) }
@@ -610,6 +613,8 @@ enum Legal {
 
     Challenges. Results in challenges are self-reported. REP doesn't verify them.
 
+    What you share. You own your videos. By sending one in a challenge you let REP store it and show it to the people in that challenge. Only share videos of yourself or of people who agreed to it. No nudity, harassment, hate, violence or anything illegal: REP has zero tolerance for it, removes reported content within 24 hours and closes the accounts that post it.
+
     Testing. REP is in testing. Features may change, and it may have bugs. It's provided as it is, without warranties.
 
     Ending. You can stop using REP and delete your data at any time in Profile › Account info.
@@ -620,17 +625,23 @@ enum Legal {
     static let privacy = """
     Last updated: December 2026 · Draft
 
-    The short version: REP keeps your training on your phone.
+    The short version: your training stays on your phone, except what you share in a challenge.
 
-    What stays on your phone. Your clips, the videos you make, drafts, templates, your profile photo, your name and your challenge history. Rep counting and video making happen on the device.
+    What stays on your phone. Your clips, drafts, templates and profile photo. Rep counting and video making happen on the device.
 
-    What REP doesn't collect. No video, no health data, no contacts, no location, no advertising identifiers. REP has no ads and doesn't sell data.
+    Your account. When you sign up, REP keeps your account (from Apple or your email address) and the name you choose on its server, run by Supabase. You can also send a challenge without signing up; REP then uses a guest account with no name or email.
 
-    Challenge links. When you send a challenge, the link holds the challenge, your result and, if you added one, your first name. It never holds your video. Anyone with the link can read it.
+    Challenges. When you send or take on a challenge, your result, your name and a 720p copy of that challenge's video go to REP's server. Only the people taking part in that challenge can see them. Videos you don't use in a challenge are never uploaded.
+
+    Challenge links. A link holds the challenge, your result and your first name. Anyone with the link can read those, but only people taking part can see the videos.
+
+    Reporting and blocking. You can report a challenge video or block a person from its scoreboard. Reports are reviewed, and blocked people's results and videos are hidden from you.
+
+    What REP doesn't collect. No health data, no contacts, no location, no advertising identifiers. REP has no ads and doesn't sell data.
 
     Camera, microphone and Photos. Used only when you film a set, pick a clip or save a video.
 
-    Deleting your data. Profile › Account info › Delete account and data removes everything REP stored on this phone.
+    Deleting your data. Profile › Account info › Delete account and data removes your account, results and challenge videos from the server, and everything REP stored on this phone.
 
     Contact. \(Support.email)
     """

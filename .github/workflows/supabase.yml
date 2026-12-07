@@ -1,0 +1,32 @@
+name: Set up Supabase
+
+# Applies supabase/schema.sql to the project (safe to run again).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [supabase/schema.sql]
+
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply schema
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$REF" ]; then echo "::error::Add SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF secrets"; exit 1; fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          sql = open('supabase/schema.sql').read()
+          req = urllib.request.Request(
+              f"https://api.supabase.com/v1/projects/{os.environ['REF']}/database/query",
+              data=json.dumps({"query": sql}).encode(), method="POST",
+              headers={"Authorization": f"Bearer {os.environ['TOKEN']}", "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req) as r: print("Schema applied:", r.status)
+          except urllib.error.HTTPError as e:
+              print("::error::", e.code, e.read().decode()[:2000]); raise SystemExit(1)
+          PY

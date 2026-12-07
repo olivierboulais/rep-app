@@ -255,16 +255,68 @@ final class ChallengeBoard {
         var date = Date()
         /// Their video, once you've added it: a file in the app's media folder.
         var videoFile: String? = nil
+        /// From the server: their result's id, their account and their video.
+        var remoteID: String? = nil
+        var userID: String? = nil
+        var videoPath: String? = nil
+
+        var hasVideo: Bool { videoFile != nil || videoPath != nil }
     }
 
     private(set) var entries: [Entry] = []
+    /// Shared challenges on the server, by the challenge page they belong to here.
+    private(set) var links: [String: String] = [:]
+    /// The shared challenge made for each published video, so sharing twice reuses it.
+    private(set) var shares: [String: String] = [:]
     private let key = "rep.challengeBoard"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: key), let list = try? JSONDecoder().decode([Entry].self, from: data) { entries = list }
+        links = UserDefaults.standard.dictionary(forKey: key + ".links") as? [String: String] ?? [:]
+        shares = UserDefaults.standard.dictionary(forKey: key + ".shares") as? [String: String] ?? [:]
     }
 
     func entries(for challengeID: String) -> [Entry] { entries.filter { $0.challengeID == challengeID } }
+
+    /// Server challenges that show on this challenge's page (its own id when it came from a friend).
+    func serverIDs(for localID: String) -> [String] {
+        var out = links.filter { $0.value == localID }.map(\.key)
+        if localID.hasPrefix("c_") && !out.contains(localID) { out.append(localID) }
+        return out
+    }
+
+    func link(server: String, to localID: String) {
+        links[server] = localID
+        UserDefaults.standard.set(links, forKey: key + ".links")
+    }
+
+    func share(for projectID: UUID) -> String? { shares[projectID.uuidString] }
+    func setShare(_ server: String, for projectID: UUID) {
+        shares[projectID.uuidString] = server
+        UserDefaults.standard.set(shares, forKey: key + ".shares")
+    }
+
+    /// Takes in the server's results for a challenge page: adds new ones, updates
+    /// known ones, and drops the copies that came from links once the real one is here.
+    func merge(_ remote: [Backend.Entry], into localID: String, me: String?) {
+        for r in remote where r.user_id != me {
+            if let i = entries.firstIndex(where: { $0.remoteID == r.id }) {
+                entries[i].result = r.result
+                entries[i].videoPath = r.video_path
+                entries[i].name = r.name
+            } else {
+                entries.removeAll { $0.challengeID == localID && $0.remoteID == nil && $0.name == r.name && $0.videoFile == nil }
+                entries.append(Entry(challengeID: localID, name: r.name, result: r.result, remoteID: r.id, userID: r.user_id, videoPath: r.video_path))
+            }
+        }
+        persist()
+    }
+
+    /// Hides everything from someone you blocked.
+    func removeAll(fromUser userID: String) {
+        entries.removeAll { $0.userID == userID }
+        persist()
+    }
 
     /// Adds a friend's result. Opening the same link twice doesn't add it twice.
     @discardableResult
@@ -307,13 +359,15 @@ final class CustomChallenges {
         var createdAt = Date()
         /// Who sent it, for challenges received from a friend. Nil for your own.
         var from: String? = nil
+        /// Photo name from the sender, when it's one of the library's.
+        var cover: String? = nil
 
         var item: ChallengeItem {
             let cat = TrainingCategory(rawValue: category) ?? .strength
             return ChallengeItem(id: id, name: name, category: cat, unit: unit,
                                  levels: [max(1, (target * 0.5).rounded()), target, (target * 1.5).rounded()],
                                  focus: from.map { "From \($0)" } ?? "Your challenge",
-                                 cover: ChallengeItem.forExerciseInLibrary(name)?.cover ?? "custom", rules: rules, isCustom: true)
+                                 cover: cover ?? ChallengeItem.forExerciseInLibrary(name)?.cover ?? "custom", rules: rules, isCustom: true)
         }
     }
 
@@ -335,12 +389,12 @@ final class CustomChallenges {
 
     /// Keeps a challenge a friend sent, under the same id, so replies and
     /// scores line up on both phones. Library challenges are already here.
-    func keepReceived(_ c: Challenge, from: String?) {
+    func keepReceived(_ c: Challenge, from: String?, cover: String? = nil) {
         guard ChallengeItem.find(c.id) == nil else { return }
         let unit: LookUnit = c.metric == .reps ? .reps : (c.metric == .duration ? .sec : .kg)
         let cat: TrainingCategory = c.category == .endurance ? .cardio : (c.category == .mobility ? .mobility : .strength)
         items.insert(Saved(id: c.id, name: String(c.title.prefix(40)), unit: unit, target: c.suggestedTarget,
-                           category: cat.rawValue, rules: c.rules.first ?? "Results are self-reported.", from: from), at: 0)
+                           category: cat.rawValue, rules: c.rules.first ?? "Results are self-reported.", from: from, cover: cover), at: 0)
         persist()
     }
 

@@ -885,9 +885,12 @@ struct ReadyScreen: View {
     @State private var naming = false
     @State private var templateName = ""
     @State private var saving = false
+    @State private var sync: Sync = .idle
+    enum Sync: Equatable { case idle, uploading, done, failed(String) }
 
     private var project: Project? { store.project(id: projectID) }
     private var madeURL: URL { store.media.madeURL(projectID) }
+    private var board: ChallengeBoard { .shared }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -918,6 +921,7 @@ struct ReadyScreen: View {
                             .frame(maxWidth: .infinity, minHeight: 56).background(Theme.cream, in: Capsule())
                     }
                 }
+                syncLine
                 HStack(spacing: 10) {
                     Button { Task { await saveVideo() } } label: {
                         Text(saving ? "Saving…" : "Save video").font(AppFont.ui(17)).foregroundStyle(Theme.text)
@@ -938,6 +942,7 @@ struct ReadyScreen: View {
             .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
         }
         .bareScreen()
+        .task { await postToScoreboard() }
         .alert("Save as template", isPresented: $naming) {
             TextField("Name", text: $templateName)
             Button("Cancel", role: .cancel) {}
@@ -952,6 +957,100 @@ struct ReadyScreen: View {
         }
     }
 
+    @ViewBuilder private var syncLine: some View {
+        switch sync {
+        case .idle: EmptyView()
+        case .uploading:
+            HStack(spacing: 8) {
+                ProgressView().tint(Theme.text).scaleEffect(0.7)
+                Text("Adding your video to the scoreboard…").font(AppFont.ui(13)).foregroundStyle(Theme.secondary)
+            }
+        case .done:
+            Label("On the scoreboard", systemImage: "checkmark").font(AppFont.ui(13)).foregroundStyle(Theme.secondary)
+        case .failed(let why):
+            HStack(spacing: 8) {
+                Text("Couldn't add it to the scoreboard. \(why)").font(AppFont.ui(13)).foregroundStyle(Theme.secondary).lineLimit(2)
+                Button("Try again") { Task { await postToScoreboard(force: true) } }
+                    .font(AppFont.ui(13)).foregroundStyle(Theme.text).buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// The shared challenge this video belongs to on the server: the friend's,
+    /// when answering one, or a new one made for this video.
+    private var shareID: String? {
+        guard Backend.shared.isAvailable, let r = project?.result else { return nil }
+        if replyTo != nil, let id = r.challengeID, id.hasPrefix("c_") { return id }
+        return board.share(for: projectID)
+    }
+
+    /// Posts your result and video, once, so everyone in the challenge sees it.
+    private func postToScoreboard(force: Bool = false) async {
+        guard Backend.shared.isAvailable, let r = project?.result, store.media.hasMade(projectID) else { return }
+        let postedKey = "rep.posted." + projectID.uuidString
+        if UserDefaults.standard.bool(forKey: postedKey) && !force { sync = .done; return }
+
+        // Answering a friend's shared challenge, or sending a new one.
+        var serverID = shareID
+        var create: (title: String, metric: String, target: Double, cover: String?, rules: String)? = nil
+        if serverID == nil {
+            let item = localItem
+            let sid = Backend.newChallengeID()
+            board.setShare(sid, for: projectID)
+            serverID = sid
+            if let item {
+                board.link(server: sid, to: item.id)
+            } else {
+                // A one-off exercise: give it a page of its own here.
+                let c = linkChallenge(id: sid)
+                CustomChallenges.shared.keepReceived(c, from: nil, cover: cover)
+                store.recordAttempt(challenge: c, result: r.value, projectID: projectID)
+            }
+            create = (r.exercise, r.unit == .reps ? "reps" : (r.unit == .sec ? "duration" : "weight"),
+                      item?.target ?? r.value, cover, item?.rules ?? "Results are self-reported.")
+        }
+        guard let sid = serverID else { return }
+        sync = .uploading
+        do {
+            try await Backend.shared.ensureSession()
+            if let c = create, !(UserDefaults.standard.bool(forKey: "rep.created." + sid)) {
+                try await Backend.shared.createChallenge(id: sid, title: c.title, metric: c.metric, target: c.target, cover: c.cover, rules: c.rules)
+                UserDefaults.standard.set(true, forKey: "rep.created." + sid)
+            }
+            let name = session.name.trimmingCharacters(in: .whitespaces)
+            await Backend.shared.saveName(name)
+            try await Backend.shared.postEntry(challengeID: sid, name: name.isEmpty ? "A friend" : name, result: r.value, video: madeURL)
+            UserDefaults.standard.set(true, forKey: postedKey)
+            sync = .done
+        } catch {
+            sync = .failed(error.localizedDescription)
+        }
+    }
+
+    /// This video's challenge here: the one taken on, or the library one for its exercise.
+    private var localItem: ChallengeItem? {
+        guard let r = project?.result else { return nil }
+        return r.challengeID.flatMap(ChallengeItem.find) ?? ChallengeItem.forExercise(r.exercise)
+    }
+
+    private var cover: String? {
+        let c = localItem?.cover ?? project?.result.flatMap { ChallengeItem.forExerciseInLibrary($0.exercise)?.cover }
+        return c == "custom" ? nil : c
+    }
+
+    private func linkChallenge(id: String?) -> Challenge {
+        let r = project?.result ?? RepResult()
+        if let item = localItem {
+            var c = item.linkChallenge
+            if let id { c.id = id }
+            return c
+        }
+        return Challenge(id: id ?? ("x-" + String(r.exercise.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(30))),
+                         title: r.exercise, exercise: r.exercise, category: .strength,
+                         metric: r.unit == .reps ? .reps : (r.unit == .sec ? .duration : .weight),
+                         rules: ["Results are self-reported."], suggestedTarget: r.value)
+    }
+
     /// Who to answer, when this video takes on a friend's challenge.
     private var replyTo: String? {
         guard let r = project?.result, r.senderValue != nil else { return nil }
@@ -960,13 +1059,9 @@ struct ReadyScreen: View {
 
     private var challengeLink: URL? {
         guard let p = project, let r = p.result else { return nil }
-        let item = r.challengeID.flatMap(ChallengeItem.find) ?? ChallengeItem.forExercise(r.exercise)
-        let challenge = item?.linkChallenge ?? Challenge(id: "x-" + String(r.exercise.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(30)), title: r.exercise, exercise: r.exercise, category: .strength,
-                                                        metric: r.unit == .reps ? .reps : (r.unit == .sec ? .duration : .weight),
-                                                        rules: ["Results are self-reported."], suggestedTarget: r.value)
-        let payload = ChallengePayload(challenge: challenge, senderName: session.name.isEmpty ? nil : session.name,
+        let payload = ChallengePayload(challenge: linkChallenge(id: shareID), senderName: session.name.isEmpty ? nil : session.name,
                                        senderResult: r.value, collection: .editorial, accent: p.look?.color ?? .lime,
-                                       layers: [], createdAt: Date(), reply: replyTo != nil ? true : nil)
+                                       layers: [], createdAt: Date(), reply: replyTo != nil ? true : nil, cover: cover)
         return try? ChallengeLinkCodec.url(for: payload)
     }
 

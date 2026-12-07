@@ -17,6 +17,10 @@ struct REPApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.cream)
                 .task { await ScreenshotSetup.apply(store: store, app: app, session: session, shelf: shelf) }
+                // Installed from a challenge link: show the challenge once they're through the intro.
+                .onChange(of: app.phase) { _, phase in
+                    if phase == .main, store.incomingChallenge != nil { app.push(.received) }
+                }
                 .onOpenURL { url in
                     // Challenge links are untrusted: decoded and validated by the codec.
                     if let payload = try? ChallengeLinkCodec.decode(url) {
