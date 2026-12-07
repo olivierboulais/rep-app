@@ -97,9 +97,33 @@ final class AppModel {
         }
     }
 
+    /// Shows the Record / Choose from library sheet.
+    var choosingSource = false
+
+    /// Asks where the clip comes from, then opens the camera or the library.
     func startNewVideo(purpose: PickPurpose = .plain) {
         pickPurpose = purpose
+        choosingSource = true
+    }
+
+    func openCamera(purpose: PickPurpose) {
+        pickPurpose = purpose
+        camera = true
+    }
+
+    func openLibrary(purpose: PickPurpose) {
+        pickPurpose = purpose
         picking = true
+    }
+
+    /// Closes the source sheet first; iOS won't present over a sheet that's still closing.
+    func chooseSource(camera useCamera: Bool) {
+        choosingSource = false
+        let purpose = pickPurpose
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            if useCamera { self?.openCamera(purpose: purpose) } else { self?.openLibrary(purpose: purpose) }
+        }
     }
 }
 

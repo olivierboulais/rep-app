@@ -88,6 +88,10 @@ struct MainShell: View {
             pickerItem = nil
             Task { await importPicked(item) }
         }
+        .sheet(isPresented: $app.choosingSource) {
+            SourceSheet()
+                .presentationDetents([.height(268)])
+        }
         .fullScreenCover(isPresented: $app.camera) {
             CameraCapture { url in
                 app.camera = false
@@ -138,6 +142,23 @@ struct MainShell: View {
             app.push(.studio(p.id))
         }
         app.pickPurpose = .plain
+    }
+}
+
+/// Where the clip comes from: film it now or pick one.
+struct SourceSheet: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        SheetChrome {
+            Text("New video").font(AppFont.ui(22, .light)).padding(.bottom, 4)
+            Text("Film your set or use a clip you already have.")
+                .font(AppFont.ui(15)).foregroundStyle(Theme.secondary).padding(.bottom, 20)
+            VStack(spacing: 10) {
+                CreamButton(title: "Record", systemImage: "record.circle") { app.chooseSource(camera: true) }
+                OutlineButton(title: "Choose from library", systemImage: "photo.on.rectangle") { app.chooseSource(camera: false) }
+            }
+        }
     }
 }
 

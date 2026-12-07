@@ -246,11 +246,10 @@ struct AttemptScreen: View {
 
             VStack(spacing: 10) {
                 CreamButton(title: "Record now", systemImage: "record.circle") {
-                    app.pickPurpose = .attempt(projectID)
-                    app.camera = true
+                    app.openCamera(purpose: .attempt(projectID))
                 }
                 OutlineButton(title: "Choose from library", systemImage: "photo.on.rectangle") {
-                    app.startNewVideo(purpose: .attempt(projectID))
+                    app.openLibrary(purpose: .attempt(projectID))
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 8)

@@ -31,7 +31,7 @@ struct HomeScreen: View {
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .frame(maxWidth: .infinity)
                         .padding(.top, 26)
-                    CreamButton(title: "Choose a clip", systemImage: "photo.on.rectangle") { app.startNewVideo() }
+                    CreamButton(title: "Start a video", systemImage: "plus") { app.startNewVideo() }
                         .padding(.top, 26)
                     Button(startingSample ? "Opening…" : "No clip? Try this one") { Task { await trySample() } }
                         .font(AppFont.ui(16)).foregroundStyle(Theme.soft).buttonStyle(.plain)
