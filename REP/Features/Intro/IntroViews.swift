@@ -1,22 +1,40 @@
 import SwiftUI
 
-/// Bars clip, wordmark, then on to onboarding or the app.
+/// Black screen, wordmark, a thin loader. Shown while the app starts.
 struct SplashView: View {
     @Environment(AppModel.self) private var app
     @Environment(Session.self) private var session
+    @State private var sweep = false
 
     var body: some View {
         ZStack {
-            LoopingVideo(url: BundleMedia.url("intro-bars", "mp4")).ignoresSafeArea()
-            LinearGradient(colors: [.black.opacity(0.2), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            REPWordmark(width: 120)
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 28) {
+                REPWordmark(width: 112)
+                // A short bar sliding along a hairline track.
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.12))
+                    Capsule().fill(Theme.bone)
+                        .frame(width: 22)
+                        .offset(x: sweep ? 64 - 22 : 0)
+                }
+                .frame(width: 64, height: 2)
+                .clipShape(Capsule())
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("REP is loading")
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { sweep = true }
         }
         .task {
             // CI screenshots set their own phase.
             if UserDefaults.standard.string(forKey: "REPScreen") == "splash" { return }
-            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
             if app.phase == .splash {
-                app.phase = (session.signedIn && session.onboarded) ? .main : .intro
+                withAnimation(.easeOut(duration: 0.3)) {
+                    app.phase = (session.signedIn && session.onboarded) ? .main : .intro
+                }
             }
         }
     }
