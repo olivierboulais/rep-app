@@ -903,17 +903,30 @@ struct ReadyScreen: View {
             }
 
             VStack(spacing: 10) {
-                CreamButton(title: saving ? "Saving…" : "Save video", systemImage: "arrow.down.to.line") { Task { await saveVideo() } }
+                if session.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                    TextField("", text: Binding(get: { session.name }, set: { session.name = String($0.prefix(40)) }),
+                              prompt: Text("Your name, so friends know it's you").foregroundStyle(Theme.secondary))
+                        .font(AppFont.ui(17)).textContentType(.givenName).submitLabel(.done)
+                        .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
+                }
+                // One message: your video, and the link to take it on (or to answer back).
+                if let link = challengeLink {
+                    ShareLink(item: madeURL, subject: Text(project?.result?.exercise ?? "REP"),
+                              message: Text(challengeMessage + "\n" + link.absoluteString)) {
+                        Label(replyTo.map { "Send back to \($0)" } ?? "Challenge a friend", systemImage: "paperplane")
+                            .font(AppFont.ui(17)).foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 56).background(Theme.cream, in: Capsule())
+                    }
+                }
                 HStack(spacing: 10) {
-                    ShareLink(item: madeURL) {
-                        Text("Share").font(AppFont.ui(17)).foregroundStyle(Theme.text)
+                    Button { Task { await saveVideo() } } label: {
+                        Text(saving ? "Saving…" : "Save video").font(AppFont.ui(17)).foregroundStyle(Theme.text)
                             .frame(maxWidth: .infinity, minHeight: 52).overlay(Capsule().stroke(Theme.text))
                     }
-                    if let link = challengeLink {
-                        ShareLink(item: link, message: Text(challengeMessage)) {
-                            Text("Challenge a friend").font(AppFont.ui(17)).foregroundStyle(Theme.text)
-                                .frame(maxWidth: .infinity, minHeight: 52).overlay(Capsule().stroke(Theme.text))
-                        }
+                    .buttonStyle(.plain)
+                    ShareLink(item: madeURL) {
+                        Text("Share video").font(AppFont.ui(17)).foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity, minHeight: 52).overlay(Capsule().stroke(Theme.text))
                     }
                 }
                 Button("Save as template") {
@@ -939,21 +952,28 @@ struct ReadyScreen: View {
         }
     }
 
+    /// Who to answer, when this video takes on a friend's challenge.
+    private var replyTo: String? {
+        guard let r = project?.result, r.senderValue != nil else { return nil }
+        return r.senderName
+    }
+
     private var challengeLink: URL? {
         guard let p = project, let r = p.result else { return nil }
         let item = r.challengeID.flatMap(ChallengeItem.find) ?? ChallengeItem.forExercise(r.exercise)
-        let challenge = item?.linkChallenge ?? Challenge(id: "custom", title: r.exercise, exercise: r.exercise, category: .strength,
+        let challenge = item?.linkChallenge ?? Challenge(id: "x-" + String(r.exercise.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }.prefix(30)), title: r.exercise, exercise: r.exercise, category: .strength,
                                                         metric: r.unit == .reps ? .reps : (r.unit == .sec ? .duration : .weight),
                                                         rules: ["Results are self-reported."], suggestedTarget: r.value)
         let payload = ChallengePayload(challenge: challenge, senderName: session.name.isEmpty ? nil : session.name,
                                        senderResult: r.value, collection: .editorial, accent: p.look?.color ?? .lime,
-                                       layers: [], createdAt: Date())
+                                       layers: [], createdAt: Date(), reply: replyTo != nil ? true : nil)
         return try? ChallengeLinkCodec.url(for: payload)
     }
 
     private var challengeMessage: String {
         guard let r = project?.result else { return "Your turn." }
-        return "I did \(r.summary) of \(r.exercise.lowercased()). Your turn."
+        if let who = replyTo { return "\(who), I did \(r.summary) of \(r.exercise.lowercased()). Tap to add it to your scoreboard:" }
+        return "I did \(r.summary) of \(r.exercise.lowercased()). Your turn:"
     }
 
     private func saveVideo() async {

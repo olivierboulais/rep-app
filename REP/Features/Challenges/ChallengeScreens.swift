@@ -236,7 +236,9 @@ struct ChallengeDetailScreen: View {
     @Environment(ProjectStore.self) private var store
     @State private var level = 1
     @State private var confirmDelete = false
+    @State private var playing: ChallengeBoard.Entry?
     @Environment(Session.self) private var session
+    private var board: ChallengeBoard { .shared }
 
     var body: some View {
         if let c = ChallengeItem.find(challengeID) {
@@ -276,30 +278,13 @@ struct ChallengeDetailScreen: View {
                                     }
                                 }
                             }
-                            HStack {
-                                Text("Your best").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
-                                Spacer()
-                                Text(store.bestResult(for: c.id).map { c.text($0) } ?? "Not yet").font(AppFont.mono(17))
-                            }
+                            scoreboard(c)
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("HOW IT WORKS").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
                                 Text(c.rules).font(AppFont.ui(17)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                                 Text("Film it, publish your video, then share the challenge with a friend.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
                             }
-                            if !videos(c).isEmpty {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("YOUR VIDEOS").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 10) {
-                                            ForEach(videos(c)) { p in
-                                                Button { app.push(p.publishedAt == nil ? .studio(p.id) : .watch(p.id)) } label: { VideoCard(project: p, width: 110) }
-                                                    .buttonStyle(.plain)
-                                            }
-                                        }
-                                    }
-                                    .scrollClipDisabled()
-                                }
-                            }
+                            videoStrip(c)
                             Text("Go at your own pace. Stop if anything hurts.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                         }
                         .padding(18)
@@ -334,12 +319,95 @@ struct ChallengeDetailScreen: View {
                     .padding(.horizontal, 16).padding(.bottom, 8)
             }
             .bareScreen()
+            .sheet(item: $playing) { e in FriendVideoSheet(entry: e, unit: c.unit) }
             .confirmationDialog("Delete \(c.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { CustomChallenges.shared.delete(c.id); app.pop() }
             }
         } else {
             VStack { TopBar { app.pop() }; Spacer(); Text("Challenge not found").foregroundStyle(Theme.secondary); Spacer() }.bareScreen()
         }
+    }
+
+    struct Row: Identifiable {
+        let id: String
+        let name: String
+        let result: Double
+        let isYou: Bool
+        let entry: ChallengeBoard.Entry?
+    }
+
+    /// You and every friend who took it on, best first. Results are self-reported.
+    private func rows(_ c: ChallengeItem) -> [Row] {
+        var out = board.entries(for: c.id).map { Row(id: $0.id.uuidString, name: $0.name, result: $0.result, isYou: false, entry: $0) }
+        if let best = store.bestResult(for: c.id) { out.append(Row(id: "you", name: "You", result: best, isYou: true, entry: nil)) }
+        return out.sorted { $0.result > $1.result }
+    }
+
+    @ViewBuilder private func scoreboard(_ c: ChallengeItem) -> some View {
+        let list = rows(c)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("SCOREBOARD").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+            if list.isEmpty {
+                Text("No one yet. Take it on, then share it with a friend.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
+            }
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, r in
+                HStack(spacing: 12) {
+                    Text("\(i + 1)").font(AppFont.mono(15)).foregroundStyle(Theme.secondary).frame(width: 20, alignment: .leading)
+                    Text(r.name).font(AppFont.ui(17)).foregroundStyle(r.isYou ? Theme.text : Theme.soft).lineLimit(1)
+                    Spacer()
+                    if let e = r.entry, e.videoFile == nil {
+                        Button { app.openLibrary(purpose: .friendVideo(e.id)) } label: {
+                            Label("Add video", systemImage: "plus").font(AppFont.ui(13)).foregroundStyle(Theme.text)
+                                .padding(.horizontal, 10).frame(height: 30).overlay(Capsule().stroke(Theme.outline))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add \(r.name)'s video")
+                    }
+                    Text(c.text(r.result)).font(AppFont.mono(17))
+                }
+                .frame(minHeight: 36)
+                .contextMenu {
+                    if let e = r.entry {
+                        Button("Remove \(e.name)", role: .destructive) { board.remove(e.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Everyone's videos: yours, and the ones you added for friends.
+    @ViewBuilder private func videoStrip(_ c: ChallengeItem) -> some View {
+        let mine = videos(c)
+        let theirs = board.entries(for: c.id).filter { $0.videoFile != nil }
+        if !mine.isEmpty || !theirs.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("VIDEOS").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ForEach(mine) { p in
+                            Button { app.push(.watch(p.id)) } label: { clipCard(url: store.url(for: p), name: "You", value: p.result.map { c.text($0.value) } ?? "") }
+                                .buttonStyle(.plain)
+                        }
+                        ForEach(theirs) { e in
+                            Button { playing = e } label: { clipCard(url: e.videoFile.map { store.media.url(for: $0) }, name: e.name, value: c.text(e.result)) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollClipDisabled()
+            }
+        }
+    }
+
+    private func clipCard(url: URL?, name: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ProjectThumb(url: url)
+                .frame(width: 110, height: 110 * 16 / 9)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            Text(name).font(AppFont.ui(14)).lineLimit(1)
+            Text(value).font(AppFont.mono(12)).foregroundStyle(Theme.secondary)
+        }
+        .frame(width: 110, alignment: .leading)
     }
 
     /// Your videos for this challenge, newest first.
@@ -388,7 +456,8 @@ struct ReceivedScreen: View {
                     FillImage(image: item?.coverImage ?? BundleMedia.image("cover-ropes"))
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("\((payload.senderName ?? "A friend").uppercased()) CHALLENGED YOU").font(AppFont.ui(12)).foregroundStyle(Theme.soft)
+                        Text(payload.reply == true ? "\((payload.senderName ?? "A friend").uppercased()) TOOK ON YOUR CHALLENGE"
+                             : "\((payload.senderName ?? "A friend").uppercased()) CHALLENGED YOU").font(AppFont.ui(12)).foregroundStyle(Theme.soft)
                         Text(payload.challenge.title).font(AppFont.ui(36, .light))
                         if payload.senderResult == nil {
                             Text("TARGET").font(AppFont.ui(12)).foregroundStyle(Theme.soft)
@@ -403,18 +472,28 @@ struct ReceivedScreen: View {
                 .padding(.horizontal, 12)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(payload.challenge.rules, id: \.self) { r in
-                        Text(r).font(AppFont.ui(16)).foregroundStyle(Theme.soft)
+                    if payload.reply != true {
+                        ForEach(payload.challenge.rules, id: \.self) { r in
+                            Text(r).font(AppFont.ui(16)).foregroundStyle(Theme.soft)
+                        }
                     }
-                    if payload.senderResult != nil {
+                    if payload.reply == true {
+                        Text("Their video is in your chat. Save it, then add it to the scoreboard. Results are self-reported.")
+                            .font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                    } else if payload.senderResult != nil {
                         Text("Their result is self-reported.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                     }
                 }
                 .padding(18)
 
                 Spacer()
-                CreamButton(title: "Accept") { accept(payload) }
-                    .padding(.horizontal, 16)
+                if payload.reply == true {
+                    CreamButton(title: "See the scoreboard") { addReply(payload) }
+                        .padding(.horizontal, 16)
+                } else {
+                    CreamButton(title: "Accept") { accept(payload) }
+                        .padding(.horizontal, 16)
+                }
                 Button("Not now") { store.incomingChallenge = nil; app.pop() }
                     .font(AppFont.ui(16)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
                     .frame(maxWidth: .infinity).padding(.vertical, 12)
@@ -435,8 +514,23 @@ struct ReceivedScreen: View {
         }
     }
 
+    /// A friend's answer to your challenge: their score goes on its scoreboard.
+    private func addReply(_ payload: ChallengePayload) {
+        CustomChallenges.shared.keepReceived(payload.challenge, from: nil)
+        if let r = payload.senderResult {
+            ChallengeBoard.shared.record(challengeID: payload.challenge.id, name: payload.senderName ?? "A friend", result: r)
+        }
+        store.incomingChallenge = nil
+        app.replaceTop(with: .challenge(payload.challenge.id))
+    }
+
     private func accept(_ payload: ChallengePayload) {
         let u = unit(for: payload.challenge.metric)
+        // Keep the challenge, and the sender's score, so it's all on its page later.
+        CustomChallenges.shared.keepReceived(payload.challenge, from: payload.senderName ?? "a friend")
+        if let r = payload.senderResult {
+            ChallengeBoard.shared.record(challengeID: payload.challenge.id, name: payload.senderName ?? "A friend", result: r)
+        }
         var p = Project(name: payload.challenge.exercise)
         p.look = payload.senderResult == nil ? RepLook(style: .quiet)
             : RepLook(style: .challenge, color: payload.accent, x: 0.056, y: 0.72)
@@ -494,5 +588,32 @@ struct AttemptScreen: View {
             .padding(.horizontal, 16).padding(.bottom, 8)
         }
         .bareScreen()
+    }
+}
+
+/// Plays a friend's video from a challenge's scoreboard.
+struct FriendVideoSheet: View {
+    let entry: ChallengeBoard.Entry
+    let unit: LookUnit
+    @Environment(ProjectStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.name).font(AppFont.ui(22, .light))
+                    Text("\(LookEvaluator.format(entry.result, unit: unit)) \(unit.short) · self-reported").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                }
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .light)).frame(width: 44, height: 44) }
+                    .buttonStyle(.plain).foregroundStyle(Theme.text).accessibilityLabel("Close")
+            }
+            LoopingVideo(url: entry.videoFile.map { store.media.url(for: $0) }, gravity: .resizeAspect, muted: false)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .padding(16)
+        .background(Theme.sheet.ignoresSafeArea())
+        .presentationDragIndicator(.visible)
     }
 }

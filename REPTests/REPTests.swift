@@ -186,6 +186,39 @@ final class ChallengeLinkCodecTests: XCTestCase {
         XCTAssertEqual(decoded.challenge.suggestedTarget, payload.challenge.suggestedTarget)
     }
 
+    /// A reply carries the responder's name and result under the original challenge id.
+    func testReplyLinkRoundTrips() throws {
+        var payload = ChallengePayload.demo
+        payload.senderName = "Alex"
+        payload.senderResult = 23
+        payload.reply = true
+        let url = try ChallengeLinkCodec.url(for: payload)
+        XCTAssertEqual(url.host, "olivierboulais.github.io")
+        let decoded = try ChallengeLinkCodec.decode(url)
+        XCTAssertEqual(decoded.reply, true)
+        XCTAssertEqual(decoded.senderResult, 23)
+        XCTAssertEqual(decoded.challenge.id, payload.challenge.id)
+        // The app's own scheme opens the same payload (the web page's Open in REP button).
+        let scheme = URL(string: "rep://c?" + (URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery ?? ""))!
+        XCTAssertEqual(try ChallengeLinkCodec.decode(scheme).senderName, "Alex")
+    }
+
+    func testScoreboardDoesNotAddTheSameReplyTwice() {
+        let board = ChallengeBoard()
+        let id = "test-" + UUID().uuidString
+        board.record(challengeID: id, name: "Alex", result: 23)
+        board.record(challengeID: id, name: "Alex", result: 23)
+        board.record(challengeID: id, name: "Sam", result: 18)
+        XCTAssertEqual(board.entries(for: id).count, 2)
+        board.entries(for: id).forEach { board.remove($0.id) }
+    }
+
+    func testCustomChallengeFindsItsPhoto() {
+        XCTAssertEqual(ChallengeItem.forExerciseInLibrary("push ups")?.id, "push-ups")
+        XCTAssertEqual(ChallengeItem.forExerciseInLibrary("Muscle-up")?.id, "muscle-ups")
+        XCTAssertNil(ChallengeItem.forExerciseInLibrary("Burpee ladder"))
+    }
+
     func testRejectsGarbage() {
         let url = URL(string: "https://\(ChallengeLinkCodec.host)/c?p=not-base64-json")!
         XCTAssertThrowsError(try ChallengeLinkCodec.decode(url))

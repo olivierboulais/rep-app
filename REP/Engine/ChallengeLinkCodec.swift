@@ -15,13 +15,18 @@ struct ChallengePayload: Codable, Equatable {
     /// The sender's layout, so the recipient can "Make it yours".
     var layers: [WidgetLayer]
     var createdAt: Date
+    /// True when this is someone's answer to your challenge: senderName and
+    /// senderResult are then theirs. Nil for a challenge.
+    var reply: Bool? = nil
 }
 
 /// Encodes a challenge into a compact URL and validates incoming ones.
 /// Incoming links are untrusted: size, version and values are checked.
 enum ChallengeLinkCodec {
-    /// Replace with your Universal Link domain once the landing page exists.
-    static let host = "rep.example.com"
+    /// The challenge page (docs/c in this repo, on GitHub Pages). It shows the
+    /// challenge to anyone and opens REP with rep://c?p=….
+    static let host = "olivierboulais.github.io"
+    static let path = "/rep-app/c/"
     static let maxPayloadBytes = 6_000
 
     enum DecodeError: Error, Equatable {
@@ -35,7 +40,7 @@ enum ChallengeLinkCodec {
         var components = URLComponents()
         components.scheme = "https"
         components.host = host
-        components.path = "/c"
+        components.path = path
         components.queryItems = [URLQueryItem(name: "p", value: base64URL(data))]
         return components.url!
     }
@@ -43,7 +48,8 @@ enum ChallengeLinkCodec {
     /// Accepts https://<host>/c?p=… and rep://c?p=… (for testing without a domain).
     static func decode(_ url: URL) throws -> ChallengePayload {
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw DecodeError.notAChallengeLink }
-        let isWeb = components.scheme == "https" && components.host == host && components.path == "/c"
+        let isWeb = components.scheme == "https" && components.host == host
+            && ["/c", "/rep-app/c", "/rep-app/c/"].contains(components.path)
         let isScheme = components.scheme == "rep" && (components.host == "c" || components.path == "/c")
         guard isWeb || isScheme, let encoded = components.queryItems?.first(where: { $0.name == "p" })?.value else {
             throw DecodeError.notAChallengeLink

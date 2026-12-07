@@ -131,6 +131,9 @@ struct MainShell: View {
             store.update(id) { $0.media = asset }
             app.detectOnOpen.insert(id)
             app.replaceTop(with: .studio(id))
+        case .friendVideo(let entryID):
+            ChallengeBoard.shared.attachVideo(entryID, file: asset.fileName)
+            app.say("Video added")
         case .template(let tid):
             let last = UserDefaults.standard.string(forKey: "rep.lastExercise") ?? "Push-ups"
             let unit = ChallengeItem.defaultUnit(for: last)

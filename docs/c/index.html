@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>REP challenge</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #101010; color: #fff; font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+         min-height: 100vh; display: flex; flex-direction: column; padding: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); }
+  .mark { font-weight: 800; font-size: 22px; }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; max-width: 480px; width: 100%; margin: 0 auto; }
+  .eyebrow { color: #A1A1A1; font-size: 13px; text-transform: uppercase; }
+  h1 { font-weight: 300; font-size: 44px; line-height: 1.05; }
+  .num { font: 300 64px/1 ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; color: #D9FA72; margin-top: 6px; }
+  .rules { color: #C8C8C8; margin-top: 8px; }
+  .note { color: #A1A1A1; font-size: 14px; }
+  .actions { display: flex; flex-direction: column; gap: 10px; max-width: 480px; width: 100%; margin: 24px auto 0; }
+  a.btn { display: block; text-align: center; text-decoration: none; padding: 17px; border-radius: 999px; font-size: 17px; }
+  .primary { background: #EDEBE6; color: #101010; }
+  .secondary { color: #fff; border: 1px solid #303030; }
+  .err { color: #A1A1A1; }
+</style>
+</head>
+<body>
+<div class="mark">REP</div>
+<main id="card">
+  <p class="err">Loading the challenge…</p>
+</main>
+<div class="actions">
+  <a class="btn primary" id="open" href="#">Open in REP</a>
+  <a class="btn secondary" id="get" href="https://apps.apple.com/app/id6843402651">Get REP</a>
+  <p class="note" style="text-align:center">Already have REP? Tap Open in REP. Just installed it? Come back to this link and tap it again.</p>
+</div>
+<script>
+(function () {
+  // The challenge travels inside the link. Nothing is stored on this site.
+  var p = new URLSearchParams(location.search).get('p') || '';
+  var card = document.getElementById('card');
+  document.getElementById('open').href = 'rep://c?p=' + encodeURIComponent(p);
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; }
+  function fmt(v, metric) {
+    if (typeof v !== 'number' || !isFinite(v)) return '';
+    if (metric === 'duration') {
+      v = Math.round(v);
+      return v < 60 ? v + ' sec' : Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0');
+    }
+    var n = Math.round(v * 10) / 10;
+    return n + (metric === 'reps' ? ' reps' : (metric === 'weight' ? ' kg' : ''));
+  }
+  try {
+    if (!p || p.length > 12000) throw 0;
+    var b = p.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    var bytes = Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); });
+    var d = JSON.parse(new TextDecoder().decode(bytes));
+    var c = d.challenge || {};
+    var who = (typeof d.senderName === 'string' && d.senderName.trim()) ? d.senderName.trim().slice(0, 40) : 'A friend';
+    var title = String(c.title || c.exercise || 'Challenge').slice(0, 60);
+    card.textContent = '';
+    if (d.reply) {
+      card.appendChild(el('p', 'eyebrow', who + ' took on your challenge'));
+      card.appendChild(el('h1', '', title));
+      card.appendChild(el('p', 'num', fmt(d.senderResult, c.metric)));
+      card.appendChild(el('p', 'note', 'Open it in REP to add it to your scoreboard. Results are self-reported.'));
+      document.title = who + ' replied · REP';
+    } else {
+      card.appendChild(el('p', 'eyebrow', who + ' challenged you'));
+      card.appendChild(el('h1', '', title));
+      var has = typeof d.senderResult === 'number';
+      if (!has) card.appendChild(el('p', 'eyebrow', 'Target'));
+      card.appendChild(el('p', 'num', fmt(has ? d.senderResult : c.suggestedTarget, c.metric)));
+      (Array.isArray(c.rules) ? c.rules.slice(0, 3) : []).forEach(function (r) { card.appendChild(el('p', 'rules', String(r).slice(0, 140))); });
+      if (has) card.appendChild(el('p', 'note', 'Their result is self-reported.'));
+      document.title = who + ' challenged you · REP';
+    }
+  } catch (e) {
+    card.textContent = '';
+    card.appendChild(el('h1', '', 'This link didn’t work'));
+    card.appendChild(el('p', 'note', 'Ask your friend to send it again.'));
+    document.getElementById('open').style.display = 'none';
+  }
+})();
+</script>
+</body>
+</html>
