@@ -116,7 +116,8 @@ struct NewChallengeScreen: View {
     @State private var target: Double = 20
     @State private var category: TrainingCategory = .strength
     @State private var rules = ""
-    @FocusState private var focus: Bool
+    enum Field { case name, rules }
+    @FocusState private var focus: Field?
 
     private let ideas: [(String, LookUnit, Double, TrainingCategory)] = [
         ("100 burpees", .reps, 100, .cardio), ("Max push-ups", .reps, 30, .strength), ("2-minute wall sit", .sec, 120, .mobility),
@@ -131,7 +132,7 @@ struct NewChallengeScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Name it").font(AppFont.ui(24, .light))
                         TextField("", text: $name, prompt: Text("e.g. 100 burpees").foregroundStyle(Theme.secondary))
-                            .font(AppFont.ui(22)).focused($focus).submitLabel(.done)
+                            .font(AppFont.ui(22)).focused($focus, equals: .name).submitLabel(.done)
                             .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
                             .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
                         FlowLayout(spacing: 8) {
@@ -178,7 +179,7 @@ struct NewChallengeScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         label("Rules (optional)")
                         TextField("", text: $rules, prompt: Text("e.g. Chest to the floor every rep").foregroundStyle(Theme.secondary), axis: .vertical)
-                            .font(AppFont.ui(16)).lineLimit(2...4).focused($focus)
+                            .font(AppFont.ui(16)).lineLimit(2...4).focused($focus, equals: .rules)
                             .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
                             .onChange(of: rules) { _, v in if v.count > 140 { rules = String(v.prefix(140)) } }
                     }
@@ -193,7 +194,7 @@ struct NewChallengeScreen: View {
                 .padding(.horizontal, 16).padding(.bottom, 8)
         }
         .bareScreen()
-        .onAppear { focus = true }
+        .onAppear { focus = .name }
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
@@ -219,7 +220,7 @@ struct NewChallengeScreen: View {
     }
 
     private func create() {
-        focus = false
+        focus = nil
         let item = CustomChallenges.shared.add(name: trimmed, unit: unit, target: target, category: category,
                                                rules: rules.trimmingCharacters(in: .whitespacesAndNewlines))
         var p = Project(name: item.name)
