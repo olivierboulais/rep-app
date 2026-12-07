@@ -185,6 +185,13 @@ struct ChallengeItem: Identifiable, Hashable {
         c("muscle-ups", "Muscle-ups", .strength, .reps, [1, 3, 6], "Skill", "muscleup", "From a hang to straight arms above the bar, no kipping bands."),
         c("toes-to-bar", "Toes to bar", .strength, .reps, [5, 12, 20], "Core", "toes", "Feet touch the bar between your hands, full hang each rep."),
         c("hspu", "Handstand push-ups", .strength, .reps, [2, 5, 10], "Shoulders", "hspu", "Against a wall, head to the floor and press back up. Build up to it."),
+        c("lunges", "Lunges", .strength, .reps, [10, 20, 40], "Legs", "lunges", "Back knee kisses the floor, front shin upright. Count both legs."),
+        c("dumbbell-rows", "Dumbbell rows", .strength, .reps, [8, 12, 20], "Back", "dbrow", "Flat back, pull the bell to your hip. Count one side, then the other."),
+        c("inverted-rows", "Inverted rows", .strength, .reps, [5, 12, 20], "Back", "invrow", "Body straight under a low bar, chest to the bar each rep."),
+        c("renegade-rows", "Renegade rows", .strength, .reps, [6, 12, 20], "Core", "renegade", "Plank on two dumbbells, row one side then the other without twisting."),
+        c("glute-bridges", "Glute bridges", .strength, .reps, [15, 25, 40], "Hips", "bridge", "Drive through the heels, hips all the way up, squeeze at the top."),
+        c("step-ups", "Step-ups", .strength, .reps, [10, 20, 30], "Legs", "stepups", "Whole foot on the box, stand tall at the top. Count both legs."),
+        c("turkish-get-ups", "Turkish get-ups", .strength, .reps, [1, 3, 5], "Full body", "getup", "Floor to standing with the bell locked overhead, and back down. Go slow."),
         // Cardio
         c("burpees", "Burpees", .cardio, .reps, [10, 20, 40], "Full body", "burpees", "Chest to the floor, jump and clap overhead."),
         c("battle-ropes", "Battle ropes", .cardio, .sec, [20, 30, 60], "Conditioning", "ropes", "Alternate waves, knees soft, keep the ropes moving."),
@@ -195,6 +202,7 @@ struct ChallengeItem: Identifiable, Hashable {
         c("wall-balls", "Wall balls", .cardio, .reps, [15, 30, 50], "Full body", "wallballs", "Squat below parallel, ball hits the target."),
         c("thrusters", "Thrusters", .cardio, .reps, [10, 21, 30], "Full body", "thrusters", "Front squat into a press in one move."),
         c("rowing", "Rowing", .cardio, .sec, [60, 120, 300], "Engine", "rowing", "Any rower, steady strokes. Time from the first pull; film from the side or the front."),
+        c("farmers-carry", "Farmer's carry", .cardio, .sec, [30, 60, 120], "Grip", "carry", "Heavy in each hand, tall chest, walk until your grip gives."),
         c("bike-sprint", "Bike sprint", .cardio, .sec, [15, 30, 60], "Engine", "bike", "All out on any bike. Time from the first pedal."),
         // Holds
         c("plank", "Plank", .mobility, .sec, [30, 60, 120], "Core", "plank", "Forearms down, body in one line. Stop when your hips sag."),
@@ -219,7 +227,8 @@ struct ChallengeItem: Identifiable, Hashable {
 
     /// Quick picks in Studio's first step.
     static let exercises = ["Push-ups", "Pull-ups", "Air squats", "Burpees", "Kettlebell swings", "Deadlift", "Bench press",
-                            "Back squat", "Dips", "Rowing", "Battle ropes", "Jump rope", "Plank", "Dead hang", "Wall sit"]
+                            "Back squat", "Lunges", "Dips", "Dumbbell rows", "Step-ups", "Rowing", "Battle ropes", "Jump rope",
+                            "Plank", "Dead hang", "Wall sit"]
     static func defaultUnit(for exercise: String) -> LookUnit { forExercise(exercise)?.unit ?? .reps }
 }
 
