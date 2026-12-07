@@ -100,4 +100,34 @@ final class RepLookTests: XCTestCase {
         r.value = 2
         XCTAssertEqual(LookEvaluator.value(r, at: 3.5), 2)    // fewer reps stop early
     }
+
+    /// A set-up pause, six reps with one shallow, slow drift and noise.
+    func testRhythmCountsShallowRepAndIgnoresSetUp() {
+        let times = stride(from: 0.0, to: 14.0, by: 1.0 / 15).map { $0 }
+        var gen = SeededGenerator(seed: 3)
+        let x: [Double?] = times.map { t in
+            var v = t < 2 ? 1 : cos(2 * .pi * (t - 2) / 1.5)
+            if t >= 6.5 && t < 8 { v = 1 - 0.45 * (1 - v) }    // a shallow rep
+            if t >= 11 { v = 1 }                               // holding at the end
+            return v + 0.02 * t + Double.random(in: -0.05...0.05, using: &gen)
+        }
+        XCTAssertEqual(Rhythm.count(signals: [x], times: times)?.count, 6)
+    }
+
+    func testRhythmFindsNothingInStillness() {
+        let times = stride(from: 0.0, to: 10.0, by: 1.0 / 15).map { $0 }
+        var gen = SeededGenerator(seed: 9)
+        let x: [Double?] = times.map { _ in Double.random(in: -0.01...0.01, using: &gen) }
+        XCTAssertTrue((Rhythm.count(signals: [x], times: times) ?? []).count <= 1)
+    }
+}
+
+/// Deterministic random numbers for tests.
+struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed &* 0x9E3779B97F4A7C15 | 1 }
+    mutating func next() -> UInt64 {
+        state ^= state << 13; state ^= state >> 7; state ^= state << 17
+        return state
+    }
 }

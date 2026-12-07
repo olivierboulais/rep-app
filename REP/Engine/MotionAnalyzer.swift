@@ -87,14 +87,17 @@ enum MotionAnalyzer {
         }
 
         if case .reps = kind {
-            let pose = poses.compactMap({ $0 }).count >= max(5, poses.count / 3)
-                ? bestRepsCandidate(poses: poses, times: times, prefer: preferred(for: exercise)) : nil
-            let pixel = pixelRepsCandidate(thumbs: thumbs, times: times)
-            // Whichever repeats more clearly wins; body pose gets a small edge.
-            let pick = [pose.map { ($0.reps, $0.score * 1.1) }, pixel.map { ($0.reps, $0.score) }]
-                .compactMap { $0 }.max { $0.1 < $1.1 }
-            guard let pick, pick.1 > 0.15, !pick.0.isEmpty else { return nil }
-            return MotionSuggestion(unit: .reps, value: Double(pick.0.count), repTimes: pick.0)
+            var signals: [[Double?]] = []
+            if poses.compactMap({ $0 }).count >= max(5, poses.count / 4) {
+                let torsos = poses.compactMap { $0?.torso }.sorted()
+                if !torsos.isEmpty {
+                    let torso = torsos[torsos.count / 2]
+                    for s in Signal.allCases { signals.append(poses.map { $0.flatMap { signalValue($0, s, torso: torso) } }) }
+                }
+            }
+            signals += pixelComponents(thumbs: thumbs).map { $0.map { Optional($0) } }
+            guard let reps = Rhythm.count(signals: signals, times: times), !reps.isEmpty else { return nil }
+            return MotionSuggestion(unit: .reps, value: Double(reps.count), repTimes: reps)
         }
         guard poses.compactMap({ $0 }).count >= max(5, poses.count / 3) else { return nil }
 
@@ -255,10 +258,10 @@ enum MotionAnalyzer {
     /// Finds the main repeating change in the picture (its first principal
     /// components over time). Works when no body is detected: odd angles,
     /// people close to the floor, partial framing.
-    static func pixelRepsCandidate(thumbs: [[Float]?], times: [Double]) -> (reps: [Double], score: Double)? {
-        guard let d = thumbs.compactMap({ $0 }).first?.count, d > 0 else { return nil }
+    static func pixelComponents(thumbs: [[Float]?]) -> [[Double]] {
+        guard let d = thumbs.compactMap({ $0 }).first?.count, d > 0 else { return [] }
         let n = thumbs.count
-        guard n > 20, thumbs.compactMap({ $0 }).count > n * 2 / 3 else { return nil }
+        guard n > 20, thumbs.compactMap({ $0 }).count > n * 2 / 3 else { return [] }
         // Fill missing frames with the previous one, then centre each pixel.
         var rows: [[Float]] = []
         var last = thumbs.compactMap { $0 }.first!
@@ -273,56 +276,28 @@ enum MotionAnalyzer {
         // Gram matrix G = X Xᵀ (n×n), then its top eigenvectors by power iteration.
         var g = [Float](repeating: 0, count: n * n)
         cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, Int32(n), Int32(n), Int32(d), 1, x, Int32(d), x, Int32(d), 0, &g, Int32(n))
-        let dt = times[1] - times[0]
-        var best: (reps: [Double], score: Double)? = nil
         var found: [[Float]] = []
+        var gen = SystemRandomNumberGenerator()
         for _ in 0..<2 {
-            var v = (0..<n).map { _ in Float.random(in: -1...1) }
-            for _ in 0..<60 {
+            var v = (0..<n).map { _ in Float.random(in: -1...1, using: &gen) }
+            for _ in 0..<80 {
                 var w = [Float](repeating: 0, count: n)
                 cblas_sgemv(CblasRowMajor, CblasNoTrans, Int32(n), Int32(n), 1, g, Int32(n), v, 1, 0, &w, 1)
-                // Deflate the components already found.
                 for f in found { var dot: Float = 0; vDSP_dotpr(w, 1, f, 1, &dot, vDSP_Length(n)); var m = -dot; vDSP_vsma(f, 1, &m, w, 1, &w, 1, vDSP_Length(n)) }
                 var norm: Float = 0; vDSP_svesq(w, 1, &norm, vDSP_Length(n)); norm = sqrt(norm)
                 guard norm > 0 else { break }
-                var s = 1 / norm; vDSP_vsmul(w, 1, &s, &v, 1, vDSP_Length(n))
+                var sc = 1 / norm; vDSP_vsmul(w, 1, &sc, &v, 1, vDSP_Length(n))
             }
             found.append(v)
-            let series = v.map { Double($0) }
-            let reps = countReps(series, times: times, minAmplitude: 0)
-            guard !reps.isEmpty else { continue }
-            let score = periodicity(movingAverage(series, window: max(3, Int(0.25 / dt))), dt: dt) * regularity(reps)
-            if score > (best?.score ?? 0) { best = (reps, score) }
         }
-        return best
+        return found.map { $0.map(Double.init) }
     }
 
-    /// Peak autocorrelation for rep-like periods (0.6–6 s). 1 is a perfect repeat.
-    static func periodicity(_ v: [Double], dt: Double) -> Double {
-        guard v.count > 10 else { return 0 }
-        let mean = v.reduce(0, +) / Double(v.count)
-        let x = v.map { $0 - mean }
-        let energy = x.reduce(0) { $0 + $1 * $1 }
-        guard energy > 0 else { return 0 }
-        let lo = max(1, Int(0.6 / dt)), hi = min(x.count / 2, Int(6 / dt))
-        guard hi > lo else { return 0 }
-        var best = 0.0
-        for lag in lo...hi {
-            var s = 0.0
-            for i in 0..<(x.count - lag) { s += x[i] * x[i + lag] }
-            best = max(best, s / energy * Double(x.count) / Double(x.count - lag))
-        }
-        return max(0, min(1, best))
-    }
-
-    /// 1 when reps take the same time, lower when they're erratic.
-    static func regularity(_ reps: [Double]) -> Double {
-        guard reps.count >= 3 else { return 0.8 }
-        let gaps = zip(reps.dropFirst(), reps).map { $0 - $1 }
-        let m = gaps.reduce(0, +) / Double(gaps.count)
-        guard m > 0 else { return 0 }
-        let sd = sqrt(gaps.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(gaps.count))
-        return max(0.2, 1 - sd / m)
+    /// Kept for tests: counts reps from the whole picture alone.
+    static func pixelRepsCandidate(thumbs: [[Float]?], times: [Double]) -> (reps: [Double], score: Double)? {
+        let comps = pixelComponents(thumbs: thumbs)
+        guard !comps.isEmpty, let reps = Rhythm.count(signals: comps.map { $0.map { Optional($0) } }, times: times) else { return nil }
+        return (reps, 1)
     }
 
     // MARK: Signal processing
