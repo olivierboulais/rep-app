@@ -300,6 +300,21 @@ enum MotionAnalyzer {
         return (reps, 1)
     }
 
+    /// Peak autocorrelation for rep-like periods (0.6–6 s). 1 is a perfect repeat.
+    static func periodicity(_ v: [Double], dt: Double) -> Double {
+        Rhythm.period(v, dt: dt).map { max(0, min(1, $0.1)) } ?? 0
+    }
+
+    /// 1 when reps take the same time, lower when they're erratic.
+    static func regularity(_ reps: [Double]) -> Double {
+        guard reps.count >= 3 else { return 0.8 }
+        let gaps = zip(reps.dropFirst(), reps).map { $0 - $1 }
+        let m = gaps.reduce(0, +) / Double(gaps.count)
+        guard m > 0 else { return 0 }
+        let sd = sqrt(gaps.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(gaps.count))
+        return max(0.2, 1 - sd / m)
+    }
+
     // MARK: Signal processing
 
     /// Linear interpolation across missing samples. Nil if there's nothing to fill from.
