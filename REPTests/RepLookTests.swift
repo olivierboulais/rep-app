@@ -120,6 +120,20 @@ final class RepLookTests: XCTestCase {
         let x: [Double?] = times.map { _ in Double.random(in: -0.01...0.01, using: &gen) }
         XCTAssertTrue((Rhythm.count(signals: [x], times: times) ?? []).count <= 1)
     }
+
+    /// A rep should land as the body nears the top, not at the bottom.
+    func testRepLandsNearTheTop() {
+        let times = stride(from: 0.0, to: 10.0, by: 1.0 / 15).map { $0 }
+        // Height: rests high, dips once per second-and-a-half, tops at 2, 3.5, 5 … s.
+        let height: [Double?] = times.map { t in t < 0.5 ? 1 : 0.5 + 0.5 * cos(2 * .pi * (t - 0.5) / 1.5) }
+        let reps = Rhythm.count(signals: [height], heights: [0], times: times) ?? []
+        XCTAssertGreaterThanOrEqual(reps.count, 5)
+        // Each lands just before a top (2.0, 3.5, 5.0 …), never near a bottom.
+        for r in reps {
+            let phase = (r - 0.5).truncatingRemainder(dividingBy: 1.5)
+            XCTAssertTrue(phase > 1.1 || phase < 0.05, "rep at \(r) is not near a top")
+        }
+    }
 }
 
 /// Deterministic random numbers for tests.

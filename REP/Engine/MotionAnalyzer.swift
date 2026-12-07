@@ -76,10 +76,12 @@ enum MotionAnalyzer {
         let kind = kind(for: exercise, unit: unit)
         var poses = [Pose?](repeating: nil, count: times.count)
         var thumbs = [[Float]?](repeating: nil, count: times.count)
+        var actualTimes = times
         let cmTimes = times.map { CMTime(seconds: $0, preferredTimescale: 600) }
         for await result in generator.images(for: cmTimes) {
             if Task.isCancelled { return nil }
             let i = Int((result.requestedTime.seconds / step).rounded())
+            if i >= 0, i < actualTimes.count, result.actualTime.isNumeric { actualTimes[i] = result.actualTime.seconds }
             if i >= 0, i < poses.count, let image = try? result.image {
                 poses[i] = detectPose(in: image)
                 if case .reps = kind { thumbs[i] = grey(image) }
@@ -88,15 +90,33 @@ enum MotionAnalyzer {
 
         if case .reps = kind {
             var signals: [[Double?]] = []
+            var heights: [Int] = []
             if poses.compactMap({ $0 }).count >= max(5, poses.count / 4) {
                 let torsos = poses.compactMap { $0?.torso }.sorted()
-                if !torsos.isEmpty {
-                    let torso = torsos[torsos.count / 2]
-                    for s in Signal.allCases { signals.append(poses.map { $0.flatMap { signalValue($0, s, torso: torso) } }) }
+                // No torso (hips hidden): fall back to shoulder width as the body's ruler.
+                let widths = poses.compactMap { p -> Double? in
+                    guard let p, let l = p[.leftShoulder], let r = p[.rightShoulder] else { return nil }
+                    let d = Double(hypot(l.x - r.x, l.y - r.y)); return d > 0.02 ? d * 1.6 : nil
+                }.sorted()
+                if let ruler = torsos.isEmpty ? (widths.isEmpty ? nil : widths[widths.count / 2]) : torsos[torsos.count / 2] {
+                    for s in Signal.allCases {
+                        if s == .headHeight || s == .shoulderHeight || s == .hipHeight { heights.append(signals.count) }
+                        signals.append(poses.map { $0.flatMap { signalValue($0, s, torso: ruler) } })
+                    }
+                    // Head first, then shoulders, then hips.
+                    heights.sort { a, b in
+                        let order: [Signal] = [.headHeight, .shoulderHeight, .hipHeight]
+                        return order.firstIndex(of: Signal.allCases[a])! < order.firstIndex(of: Signal.allCases[b])!
+                    }
                 }
             }
             signals += pixelComponents(thumbs: thumbs).map { $0.map { Optional($0) } }
-            guard let reps = Rhythm.count(signals: signals, times: times), !reps.isEmpty else { return nil }
+            guard var reps = Rhythm.count(signals: signals, heights: heights, times: times), !reps.isEmpty else { return nil }
+            // Map to the frames' real times (decoded frames can sit a little off the request).
+            reps = reps.map { r in
+                let f = r / step, i = max(0, min(actualTimes.count - 2, Int(f)))
+                return actualTimes[i] + (f - Double(i)) * (actualTimes[i + 1] - actualTimes[i])
+            }
             return MotionSuggestion(unit: .reps, value: Double(reps.count), repTimes: reps)
         }
         guard poses.compactMap({ $0 }).count >= max(5, poses.count / 3) else { return nil }

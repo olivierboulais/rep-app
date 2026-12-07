@@ -8,19 +8,25 @@ import Foundation
 /// Tested against real clips (front-on push-ups, pull-ups from behind,
 /// sped up, slowed down, trimmed mid-rep, cropped, dark) before shipping.
 enum Rhythm {
-    /// Rep finish times, or nil when nothing repeats clearly.
-    static func count(signals raw: [[Double?]], times: [Double]) -> [Double]? {
+    /// Rep times, or nil when nothing repeats clearly.
+    /// `heights`: indices of body-height signals (head, shoulders, hips), best
+    /// first. When given, a rep lands as the body nears the top of each rise,
+    /// the end of the effort; otherwise as it returns to its resting position.
+    static func count(signals raw: [[Double?]], heights: [Int] = [], times: [Double]) -> [Double]? {
         guard times.count > 20 else { return nil }
         let dt = times[1] - times[0]
         let smoothW = max(3, Int((0.15 / dt).rounded()) | 1)
 
         // Prepare each signal and measure its tempo.
-        var prepared: [(x: [Double], period: Double, strength: Double)] = []
-        for r in raw {
+        var prepared: [(x: [Double], period: Double, strength: Double, source: Int)] = []
+        var smoothed: [Int: [Double]] = [:]
+        for (index, r) in raw.enumerated() {
             guard r.compactMap({ $0 }).count >= r.count / 2, let filled = MotionAnalyzer.fillGaps(r) else { continue }
             let x = MotionAnalyzer.movingAverage(filled, window: smoothW)
-            guard std(x) > 1e-9, let (p, s) = period(x, dt: dt) else { continue }
-            prepared.append((x, p, s))
+            guard std(x) > 1e-9 else { continue }
+            smoothed[index] = x
+            guard let (p, s) = period(x, dt: dt) else { continue }
+            prepared.append((x, p, s, index))
         }
         guard let lead = prepared.max(by: { $0.strength < $1.strength }), lead.strength >= 0.25 else { return nil }
         let p0 = lead.period
@@ -29,21 +35,35 @@ enum Rhythm {
         let agree = prepared.filter { abs($0.period - p0) / p0 < 0.2 && $0.strength > 0.3 }
             .sorted { $0.strength > $1.strength }.prefix(4)
         var fused = [Double](repeating: 0, count: times.count)
+        var restLevel = [Double](repeating: 0, count: times.count)   // same mix, not detrended
         var base: [Double]? = nil
         var weight = 0.0
         for a in agree {
-            var z = detrend(a.x, dt: dt, period: p0)
-            let m = z.reduce(0, +) / Double(z.count), sd = std(z) + 1e-9
-            z = z.map { ($0 - m) / sd }
-            if let base, dot(z, base) < 0 { z = z.map { -$0 } }
+            var z = zscore(detrend(a.x, dt: dt, period: p0))
+            var flip = false
+            if let base, dot(z, base) < 0 { z = z.map { -$0 }; flip = true }
             if base == nil { base = z }
-            for i in z.indices { fused[i] += z[i] * a.strength }
+            let r = zscore(a.x)
+            for i in z.indices {
+                fused[i] += z[i] * a.strength
+                restLevel[i] += (flip ? -r[i] : r[i]) * a.strength
+            }
             weight += a.strength
         }
         guard weight > 0 else { return nil }
-        fused = MotionAnalyzer.movingAverage(fused.map { $0 / weight }, window: max(3, Int((p0 / 6 / dt).rounded()) | 1))
+        let w2 = max(3, Int((p0 / 6 / dt).rounded()) | 1)
+        fused = MotionAnalyzer.movingAverage(fused.map { $0 / weight }, window: w2)
+        let startHigh = restsHigh(MotionAnalyzer.movingAverage(restLevel, window: w2), dt: dt)
 
-        let reps = cycles(fused, times: times, period: p0)
+        // Which way is "up" for the body, from the clearest height signal.
+        var peakHigh: Bool? = nil
+        for h in heights {
+            guard let x = smoothed[h] else { continue }
+            let c = correlation(detrend(x, dt: dt, period: p0), fused)
+            if abs(c) > 0.4 { peakHigh = c > 0; break }
+        }
+
+        let reps = cycles(fused, times: times, period: p0, startHigh: startHigh, peakHigh: peakHigh)
         return fillGaps(reps, period: p0)
     }
 
@@ -95,8 +115,38 @@ enum Rhythm {
         return out
     }
 
-    /// One rep = leaving the start position, reaching the far point, coming back.
-    static func cycles(_ x: [Double], times: [Double], period p: Double) -> [Double] {
+    /// Where the person rests: where the clip starts, or where they pause longest.
+    static func restsHigh(_ x: [Double], dt: Double) -> Bool {
+        let sorted = x.sorted()
+        guard !sorted.isEmpty else { return true }
+        let lo = sorted[Int(Double(sorted.count - 1) * 0.1)], hi = sorted[Int(Double(sorted.count - 1) * 0.9)]
+        let range = hi - lo
+        guard range > 0 else { return true }
+        let n = max(3, Int(0.5 / dt))
+        let head = x.prefix(n).reduce(0, +) / Double(min(n, x.count))
+        let mid = (lo + hi) / 2
+        if abs(head - mid) > 0.25 * range { return head > mid }
+        let nearHi = x.filter { $0 > hi - 0.2 * range }.count, nearLo = x.filter { $0 < lo + 0.2 * range }.count
+        return nearHi >= nearLo
+    }
+
+    /// When x first comes `frac` of the way from index a to index b, to a fraction of a frame.
+    static func crossing(_ x: [Double], _ times: [Double], from a: Int, to b: Int, frac: Double) -> Double {
+        guard b > a else { return times[b] }
+        let target = x[a] + frac * (x[b] - x[a])
+        let up = x[b] > x[a]
+        for i in a..<b {
+            let (p, q) = (x[i], x[i + 1])
+            if (up && p <= target && target <= q) || (!up && p >= target && target >= q) {
+                let f = q != p ? (target - p) / (q - p) : 0
+                return times[i] + f * (times[i + 1] - times[i])
+            }
+        }
+        return times[b]
+    }
+
+    /// Finds the reps and when each one lands.
+    static func cycles(_ x: [Double], times: [Double], period p: Double, startHigh: Bool? = nil, peakHigh: Bool? = nil) -> [Double] {
         let dt = times[1] - times[0]
         var ex = extremes(x, dt: dt, period: p)
         guard ex.count >= 2 else { return [] }
@@ -114,25 +164,29 @@ enum Rhythm {
         let med = inner[inner.count / 2]
         guard med > 0 else { return [] }
 
-        // Start side: where the body is in the first half second, or where it
-        // spends more time when that's unclear.
-        let sorted = x.sorted()
-        let lo = sorted[Int(Double(sorted.count - 1) * 0.1)], hi = sorted[Int(Double(sorted.count - 1) * 0.9)]
-        let headN = max(3, Int(0.5 / dt))
-        let head = x.prefix(headN).reduce(0, +) / Double(min(headN, x.count))
-        let midLevel = (lo + hi) / 2
-        let startHigh = abs(head - midLevel) > 0.15 * (hi - lo) ? head > midLevel : sorted[sorted.count / 2] > midLevel
-        let farHigh = !startHigh
-
         var reps: [Double] = []
-        for n in 1..<(ex.count - 1) where ex[n].high == farHigh {
-            guard let s = swing[n], s >= 0.35 * med else { continue }
-            let next = ex[n + 1].i
-            reps.append(next < x.count - 1 ? times[next] : min(times[times.count - 1], times[ex[n].i] + 0.25 * p))
-        }
-        // A far point right at the end: the rep was done even if the clip cut the return.
-        if let last = ex.last, last.high == farHigh, ex.count >= 2, abs(x[last.i] - x[ex[ex.count - 2].i]) >= 0.6 * med {
-            reps.append(times[last.i])
+        if let peakHigh {
+            // A rep lands near the top of each rise: the end of the effort.
+            for n in 1..<ex.count where ex[n].high == peakHigh {
+                let i = ex[n].i
+                let rise = abs(x[i] - x[ex[n - 1].i])
+                if rise > 2.2 * med { continue }   // standing up or sitting down, not a rep
+                if n < ex.count - 1 {
+                    guard let s = swing[n], s >= 0.35 * med else { continue }
+                } else {
+                    // The clip ends here: only a rep if the body has settled, not still moving.
+                    let back = max(1, Int(0.25 * p / dt))
+                    if rise < 0.6 * med || abs(x[i] - x[max(0, i - back)]) > 0.3 * med { continue }
+                }
+                reps.append(crossing(x, times, from: ex[n - 1].i, to: i, frac: 0.8))
+            }
+        } else {
+            // No body height: a rep lands on the way back to the resting position.
+            let farHigh = !(startHigh ?? restsHigh(x, dt: dt))
+            for n in 1..<(ex.count - 1) where ex[n].high == farHigh {
+                guard let s = swing[n], s >= 0.35 * med, s <= 2.2 * med else { continue }
+                reps.append(crossing(x, times, from: ex[n].i, to: ex[n + 1].i, frac: 0.7))
+            }
         }
         // Two reps can't be closer than about half the tempo.
         var out: [Double] = []
@@ -153,6 +207,14 @@ enum Rhythm {
     // MARK: Maths
 
     static func dot(_ a: [Double], _ b: [Double]) -> Double { zip(a, b).reduce(0) { $0 + $1.0 * $1.1 } }
+    static func zscore(_ x: [Double]) -> [Double] {
+        let m = x.reduce(0, +) / Double(max(1, x.count)), sd = std(x) + 1e-9
+        return x.map { ($0 - m) / sd }
+    }
+    static func correlation(_ a: [Double], _ b: [Double]) -> Double {
+        let za = zscore(a), zb = zscore(b)
+        return dot(za, zb) / Double(max(1, za.count))
+    }
     static func std(_ x: [Double]) -> Double {
         guard !x.isEmpty else { return 0 }
         let m = x.reduce(0, +) / Double(x.count)
