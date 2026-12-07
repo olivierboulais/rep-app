@@ -177,6 +177,7 @@ struct StudioScreen: View {
                 }
             }
 
+            if result.unit == .reps { repMarksRow }
             if result.unit == .reps { weightRow }
             if result.unit == .sec || result.unit == .reps { timingRow }
 
@@ -220,6 +221,52 @@ struct StudioScreen: View {
         if s.unit == .reps { return "We counted \(Int(s.value)) reps. Adjust if needed." }
         if let a = s.activeStart, let b = s.activeEnd { return "\(Int(s.value)) sec of work, \(mmss(a)) → \(mmss(b))" }
         return "\(Int(s.value)) sec of work"
+    }
+
+    /// The mark nearest the playhead, if it's close enough to act on.
+    private var markAtPlayhead: Double? {
+        result.repTimes.min { abs($0 - playback.currentTime) < abs($1 - playback.currentTime) }
+            .flatMap { abs($0 - playback.currentTime) < 0.35 ? $0 : nil }
+    }
+
+    /// Add a missed rep where the video is paused, or remove a wrong one.
+    private var repMarksRow: some View {
+        HStack(spacing: 10) {
+            Button { addMark() } label: {
+                Label("Rep at \(mmss(playback.currentTime))", systemImage: "plus")
+                    .font(AppFont.ui(15)).foregroundStyle(Theme.text)
+                    .padding(.horizontal, 14).frame(height: 38)
+                    .overlay(Capsule().stroke(Theme.outline))
+            }
+            .disabled(markAtPlayhead != nil)
+            .opacity(markAtPlayhead != nil ? 0.4 : 1)
+            if let m = markAtPlayhead {
+                Button { removeMark(m) } label: {
+                    Label("Remove this rep", systemImage: "minus")
+                        .font(AppFont.ui(15)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 14).frame(height: 38)
+                        .overlay(Capsule().stroke(Theme.outline))
+                }
+            }
+            Spacer()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func addMark() {
+        playback.pause()
+        let wasCounted = Int(result.value) == result.repTimes.count
+        result.repTimes = (result.repTimes + [playback.currentTime]).sorted()
+        if wasCounted || result.value < Double(result.repTimes.count) { result.value = Double(result.repTimes.count) }
+        result.confirmed = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    private func removeMark(_ m: Double) {
+        let wasCounted = Int(result.value) == result.repTimes.count
+        result.repTimes.removeAll { $0 == m }
+        if wasCounted { result.value = Double(result.repTimes.count) }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     private var weightRow: some View {
@@ -339,7 +386,7 @@ struct StudioScreen: View {
     private var lookStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Make it yours").font(AppFont.ui(24, .light))
-            Text("Drag the number on the video. Pinch or use the slider to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+            Text("Drag it on the video. Pinch or slide to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
             HStack(spacing: 12) {
                 Image(systemName: "textformat.size.smaller").foregroundStyle(Theme.secondary)
                 Slider(value: $look.scale, in: 0.5...2.4)
@@ -372,6 +419,12 @@ struct StudioScreen: View {
                         look.labelMode = m
                         typing = m == .custom
                     }
+                }
+            }
+            HStack(spacing: 8) {
+                Text("Behind").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                ForEach(RepLook.Backdrop.allCases) { b in
+                    Chip(title: b.title, selected: look.backdrop == b, small: true) { look.backdrop = b }
                 }
             }
             if look.labelMode == .custom {
@@ -591,7 +644,9 @@ struct Timeline: View {
                             .offset(x: CGFloat(a / d) * w)
                     }
                     ForEach(Array(result.repTimes.enumerated()), id: \.offset) { _, t in
-                        Rectangle().fill(Theme.text.opacity(0.7)).frame(width: 1.5, height: 10)
+                        let near = abs(t - playback.currentTime) < 0.35
+                        Rectangle().fill(near ? Theme.guide : Theme.text.opacity(0.7))
+                            .frame(width: near ? 2.5 : 1.5, height: near ? 14 : 10)
                             .offset(x: CGFloat(t / d) * w)
                     }
                     Circle().fill(Theme.text).frame(width: 14, height: 14)

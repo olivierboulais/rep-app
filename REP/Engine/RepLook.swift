@@ -74,13 +74,36 @@ struct RepLook: Codable, Hashable {
     var scale: Double = 1
     var labelMode: LabelMode = .exercise
     var customLabel: String = ""
+    /// Optional so projects saved before it existed still open.
+    var backdropSetting: Backdrop? = nil
+
+    /// What sits behind the graphic to keep it readable on busy footage.
+    enum Backdrop: String, Codable, CaseIterable, Identifiable {
+        case none, shadow, panel
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .none: return "None"
+            case .shadow: return "Shadow"
+            case .panel: return "Panel"
+            }
+        }
+    }
+    var backdrop: Backdrop {
+        get { backdropSetting ?? .shadow }
+        set { backdropSetting = newValue }
+    }
 
     static let palette: [(name: String, color: RGBAColor)] = [
         ("Bone", RGBAColor(hex: 0xF2F2F2)),
         ("Ochre", RGBAColor(hex: 0xC8955A)),
         ("Slate", RGBAColor(hex: 0x8FA3C2)),
         ("Sage", RGBAColor(hex: 0xA9B494)),
+        ("Black", RGBAColor(hex: 0x111111)),
     ]
+
+    /// Dark graphics get light shadows and panels.
+    var isDark: Bool { 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b < 0.35 }
 
     var colorName: String {
         Self.palette.first { $0.color == color }?.name ?? "Custom"
@@ -177,16 +200,52 @@ enum LookEvaluator {
     }
 
     /// Unscaled size of the graphic in reference points (360-wide canvas).
+    /// The graphic's real size in reference points (360-wide canvas), measured
+    /// from its text so the drag box hugs it and it sits flush in corners.
     static func referenceSize(_ look: RepLook, _ r: RepResult) -> CGSize {
-        let tagH: CGFloat = tag(look, r) == nil ? 0 : 22
+        // The widest number the clip will show: the total, or the starting count.
+        let shown = max(r.value, r.senderValue ?? 0, r.unit == .sec ? r.value : 0)
+        let value = format(shown, unit: r.unit)
+        let lab = FontBook.named("JetBrainsMono-Regular", size: 11)
+        func w(_ s: String, _ f: CTFont, tab: Bool = true) -> CGFloat { TextRun(s, font: f, color: CGColor(gray: 1, alpha: 1), tabularNumbers: tab).width }
+        let labW = w(r.graphicLabel, lab, tab: false)
+        let labCap = TextRun.capHeight(lab)
+        var size: CGSize
         switch look.style {
-        case .quiet: return CGSize(width: 110, height: 98 + tagH)
-        case .ring: return CGSize(width: 96, height: 96 + tagH)
-        case .challenge: return CGSize(width: 180, height: 80 + tagH)
-        case .bold: return CGSize(width: 150, height: 128 + tagH)
-        case .bar: return CGSize(width: 240, height: 70 + tagH)
-        case .tally: return CGSize(width: 160, height: 104 + tagH)
+        case .quiet:
+            let f = FontBook.named("JetBrainsMono-Light", size: 64)
+            let cap = TextRun.capHeight(f)
+            size = CGSize(width: max(w(value, f) - 2, 34, labW), height: cap + 12 + 8 + labCap)
+        case .ring:
+            size = CGSize(width: 96, height: 96)
+        case .challenge:
+            let f = FontBook.named("JetBrainsMono-Light", size: 48)
+            let sv = r.senderValue.map { format($0, unit: r.unit) } ?? format(r.value, unit: r.unit)
+            let left = max(w(sv, f), w((r.senderName ?? "Target").uppercased(), lab, tab: false))
+            let right = max(w(value, f), w("YOU", lab, tab: false))
+            size = CGSize(width: left + 22 + right, height: TextRun.capHeight(f) + 10 + labCap)
+        case .bold:
+            let f = FontBook.named("BebasNeue-Regular", size: 132)
+            size = CGSize(width: max(w(value, f) - 3, labW), height: TextRun.capHeight(f) + 14 + labCap)
+        case .bar:
+            let f = FontBook.named("InterTight-Medium", size: 46)
+            size = CGSize(width: max(240, w(value, f) + 10 + labW), height: TextRun.capHeight(f) + 16 + 7)
+        case .tally:
+            let f = FontBook.named("JetBrainsMono-Light", size: 40)
+            let total = r.unit == .reps ? max(1, min(40, Int(r.value.rounded()))) : 20
+            let cols = min(total, 20), rows = (total + 19) / 20
+            let ticks = CGFloat(cols) * 7.5 - 4.5
+            size = CGSize(width: max(w(value, f) - 1 + 8 + labW, ticks),
+                          height: TextRun.capHeight(f) + 14 + CGFloat(rows) * 16 + CGFloat(rows - 1) * 6)
         }
+        if let t = tag(look, r) {
+            let tw = w(t, lab, tab: false)
+            size.width = max(size.width, look.style == .ring ? max(96, tw) : tw)
+            size.height += 10 + labCap
+        }
+        // A little room for descenders.
+        size.height += 3
+        return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
 }
 
@@ -216,7 +275,22 @@ struct LookRenderer {
 
         ctx.saveGState()
         ctx.translateBy(x: origin.x, y: origin.y)
-        ctx.setShadow(offset: .zero, blur: 6 * k, color: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.45))
+        let glow = look.isDark ? CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1) : CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+        switch look.backdrop {
+        case .none:
+            break
+        case .shadow:
+            ctx.setShadow(offset: CGSize(width: 0, height: 1 * k), blur: 10 * k, color: glow.copy(alpha: look.isDark ? 0.75 : 0.7))
+        case .panel:
+            // A soft card behind the graphic, sized to it.
+            let size = frame(look, r).size
+            let pad = 12 * k
+            let card = CGPath(roundedRect: CGRect(x: -pad, y: -pad, width: size.width + 2 * pad, height: size.height + 2 * pad),
+                              cornerWidth: 14 * k, cornerHeight: 14 * k, transform: nil)
+            ctx.addPath(card)
+            ctx.setFillColor(glow.copy(alpha: look.isDark ? 0.78 : 0.5) ?? glow)
+            ctx.fillPath()
+        }
 
         var bottom: CGFloat = 0
         switch look.style {
@@ -237,7 +311,7 @@ struct LookRenderer {
             let d = 96 * k, lw = 2 * k
             let rect = CGRect(x: lw, y: lw, width: d - 2 * lw, height: d - 2 * lw)
             ctx.setLineWidth(lw)
-            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.25))
+            ctx.setStrokeColor(color.copy(alpha: 0.25) ?? color)
             ctx.strokeEllipse(in: rect)
             let p = LookEvaluator.progress(r, at: t)
             if p > 0 {

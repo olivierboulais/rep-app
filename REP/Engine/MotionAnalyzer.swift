@@ -32,6 +32,8 @@ enum MotionAnalyzer {
     enum Signal: CaseIterable {
         case shoulderHeight, hipHeight, headHeight, wristHeight, wristToShoulder
         case elbowAngle, kneeAngle, hipAngle
+        // Side to side and toward/away: rowing, lunges, sled, anything filmed head-on.
+        case shoulderSide, hipSide, wristSide, bodySize
 
         var isAngle: Bool { self == .elbowAngle || self == .kneeAngle || self == .hipAngle }
     }
@@ -53,6 +55,7 @@ enum MotionAnalyzer {
         if e.contains("swing") || e.contains("deadlift") || e.contains("clean") || e.contains("row") { return [.wristHeight, .hipAngle, .wristToShoulder] }
         if e.contains("press") || e.contains("curl") || e.contains("raise") { return [.wristToShoulder, .elbowAngle, .wristHeight] }
         if e.contains("sit") || e.contains("crunch") { return [.headHeight, .hipAngle, .shoulderHeight] }
+        if e.contains("row") || e.contains("rower") || e.contains("erg") || e.contains("roamer") { return [.bodySize, .shoulderSide, .elbowAngle, .kneeAngle] }
         return []
     }
 
@@ -219,6 +222,14 @@ enum MotionAnalyzer {
         case .elbowAngle: return sideAngle(p, (.leftShoulder, .leftElbow, .leftWrist), (.rightShoulder, .rightElbow, .rightWrist))
         case .kneeAngle: return sideAngle(p, (.leftHip, .leftKnee, .leftAnkle), (.rightHip, .rightKnee, .rightAnkle))
         case .hipAngle: return sideAngle(p, (.leftShoulder, .leftHip, .leftKnee), (.rightShoulder, .rightHip, .rightKnee))
+        case .shoulderSide: return p.mid(.leftShoulder, .rightShoulder).map { Double($0.x) / torso }
+        case .hipSide: return p.mid(.leftHip, .rightHip).map { Double($0.x) / torso }
+        case .wristSide: return p.mid(.leftWrist, .rightWrist).map { Double($0.x) / torso }
+        case .bodySize:
+            // Apparent size grows as the person comes toward the camera.
+            if let t = p.torso { return t / torso }
+            guard let l = p[.leftShoulder], let r = p[.rightShoulder] else { return nil }
+            return Double(hypot(l.x - r.x, l.y - r.y)) * 1.6 / torso
         }
     }
 
