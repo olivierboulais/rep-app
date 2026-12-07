@@ -81,7 +81,7 @@ enum MotionAnalyzer {
         for await result in generator.images(for: cmTimes) {
             if Task.isCancelled { return nil }
             let i = Int((result.requestedTime.seconds / step).rounded())
-            if i >= 0, i < actualTimes.count, result.actualTime.isNumeric { actualTimes[i] = result.actualTime.seconds }
+            if i >= 0, i < actualTimes.count, let actual = try? result.actualTime, actual.isNumeric { actualTimes[i] = actual.seconds }
             if i >= 0, i < poses.count, let image = try? result.image {
                 poses[i] = detectPose(in: image)
                 if case .reps = kind { thumbs[i] = grey(image) }
