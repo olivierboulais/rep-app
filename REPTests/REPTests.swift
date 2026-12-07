@@ -72,6 +72,24 @@ final class WidgetEvaluatorTests: XCTestCase {
     }
 }
 
+final class RhythmTests: XCTestCase {
+    /// Reps peaking at 1, 3, 5 and 7 s (body height, rests low).
+    private func reps(endingAt end: Double) -> Int {
+        let times = Array(stride(from: 0.0, to: end, by: 1.0 / 15))
+        let x: [Double?] = times.map { sin(2 * .pi * $0 / 2 - .pi / 2) }
+        return Rhythm.count(signals: [x], heights: [0], times: times)?.count ?? 0
+    }
+
+    func testLastRepCountsWhenTheClipEndsSoonAfterIt() {
+        // A rower's last finish at 7 s, clip stops at 7.3 s.
+        XCTAssertEqual(reps(endingAt: 7.3), 4)
+    }
+
+    func testRepStillUnderWayAtTheEndDoesNotCount() {
+        XCTAssertEqual(reps(endingAt: 6.9), 3)
+    }
+}
+
 final class RepMarksTests: XCTestCase {
     func testAddingFillsAMissedRepInTheMiddle() {
         XCTAssertEqual(RepMarks.adding(to: [2, 4, 8, 10], duration: 11), [2, 4, 6, 8, 10])

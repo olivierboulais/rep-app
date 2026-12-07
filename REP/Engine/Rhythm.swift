@@ -152,7 +152,8 @@ enum Rhythm {
         guard ex.count >= 2 else { return [] }
         // Clip edges count as turning points: clips often start or end mid-rep.
         if ex[0].i > 0 { ex.insert((0, !ex[0].high), at: 0) }
-        if ex[ex.count - 1].i < x.count - 1 { ex.append((x.count - 1, !ex[ex.count - 1].high)) }
+        let endEdge = ex[ex.count - 1].i < x.count - 1
+        if endEdge { ex.append((x.count - 1, !ex[ex.count - 1].high)) }
 
         var swing = [Double?](repeating: nil, count: ex.count)
         for n in 1..<(ex.count - 1) {
@@ -171,7 +172,12 @@ enum Rhythm {
                 let i = ex[n].i
                 let rise = abs(x[i] - x[ex[n - 1].i])
                 if rise > 2.2 * med { continue }   // standing up or sitting down, not a rep
-                if n < ex.count - 1 {
+                if n == ex.count - 2 && endEdge {
+                    // The clip stops soon after this rep (a rower's last finish):
+                    // there's no full return to judge it by. A full rise that
+                    // really levelled off, not one still under way, counts.
+                    if rise < 0.6 * med || i > x.count - 1 - max(2, Int(0.1 * p / dt)) { continue }
+                } else if n < ex.count - 1 {
                     guard let s = swing[n], s >= 0.35 * med else { continue }
                 } else {
                     // The clip ends here: only a rep if the body has settled, not still moving.
