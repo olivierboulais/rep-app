@@ -226,7 +226,7 @@ struct ChallengeItem: Identifiable, Hashable {
     }
 
     /// Quick picks in Studio's first step.
-    static let exercises = ["Push-ups", "Pull-ups", "Air squats", "Burpees", "Kettlebell swings", "Deadlift", "Bench press",
+    static let exercises = ["Push-ups", "Pull-ups", "Muscle-ups", "Air squats", "Burpees", "Kettlebell swings", "Deadlift", "Bench press",
                             "Back squat", "Lunges", "Dips", "Dumbbell rows", "Step-ups", "Rowing", "Battle ropes", "Jump rope",
                             "Plank", "Dead hang", "Wall sit"]
     static func defaultUnit(for exercise: String) -> LookUnit { forExercise(exercise)?.unit ?? .reps }

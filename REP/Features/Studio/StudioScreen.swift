@@ -107,9 +107,17 @@ struct StudioScreen: View {
             Timeline(playback: playback, result: result)
                 .padding(.horizontal, 24).padding(.top, 10)
 
-            panel
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-                .animation(.easeOut(duration: 0.2), value: step)
+            // Same height on every step, so the video never resizes or jumps.
+            VStack(spacing: 10) {
+                ScrollView {
+                    panel.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+                if !tapping { primaryButton }
+            }
+            .frame(height: 312)
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
         }
         .bareScreen()
         .task { await load() }
@@ -147,11 +155,6 @@ struct StudioScreen: View {
                 .padding(.vertical, 10)
                 .overlay(alignment: .bottom) { Rule() }
                 .onSubmit { useCustomExercise() }
-            CreamButton(title: "Next", height: 52) {
-                useCustomExercise()
-                goTo(2)
-            }
-            .padding(.top, 4)
         }
     }
 
@@ -184,8 +187,6 @@ struct StudioScreen: View {
             }
 
             countLine
-
-            CreamButton(title: "Next", height: 52) { goTo(3) }
         }
     }
 
@@ -414,7 +415,16 @@ struct StudioScreen: View {
                 }
             }
             .frame(minHeight: 44, alignment: .leading)
-            CreamButton(title: "Preview →", height: 52) {
+        }
+    }
+
+    /// One button in the same place on every step.
+    private var primaryButton: some View {
+        CreamButton(title: step == 3 ? "Preview →" : "Next", height: 52) {
+            switch step {
+            case 1: useCustomExercise(); goTo(2)
+            case 2: goTo(3)
+            default:
                 typing = false
                 playback.pause()
                 persistSound()
