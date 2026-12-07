@@ -38,6 +38,7 @@ extension MediaLibrary {
 
 // MARK: - Studio
 
+/// Three short steps over the video: what you did, your number, the look.
 struct StudioScreen: View {
     let projectID: UUID
     @Environment(ProjectStore.self) private var store
@@ -47,17 +48,23 @@ struct StudioScreen: View {
     @State private var look = RepLook()
     @State private var result = RepResult()
     @State private var loaded = false
+    @State private var step = 1
 
-    enum Detect: Equatable { case idle, running, found(MotionSuggestion), none }
+    enum Detect: Equatable { case idle, running, found, none }
     @State private var detect: Detect = .idle
-    @State private var sheet: EditTab?
+    @State private var suggestion: MotionSuggestion?
+    /// What the last count was for, so changing the exercise counts again.
+    @State private var countedFor = ""
+
     @State private var dragStart: CGPoint?
     @State private var scaleStart: Double?
     @State private var snapped = false
+    @State private var customExercise = ""
+    @FocusState private var typing: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(title: "Studio", trailing: "Preview", trailingAction: goPreview) { app.pop() }
+            TopBar(title: "Step \(step) of 3") { goBack() }
 
             GeometryReader { geo in
                 let size = stageSize(geo.size)
@@ -67,15 +74,15 @@ struct StudioScreen: View {
                     if snapped {
                         Rectangle().fill(Theme.guide).frame(width: 1).frame(maxHeight: .infinity)
                     }
-                    graphicHandle(canvas: size)
+                    if step == 3 { graphicHandle(canvas: size) }
                 }
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .contentShape(Rectangle())
-                .onTapGesture { playback.togglePlay() }
-                .overlay(alignment: .center) {
+                .onTapGesture { typing = false; playback.togglePlay() }
+                .overlay {
                     if !playback.isPlaying {
-                        Image(systemName: "play.fill").font(.system(size: 26)).foregroundStyle(.white.opacity(0.85))
+                        Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.white.opacity(0.85))
                             .allowsHitTesting(false)
                     }
                 }
@@ -83,28 +90,230 @@ struct StudioScreen: View {
             }
             .padding(.horizontal, 16)
 
-            detectionCard
-                .padding(.horizontal, 16).padding(.top, 12)
-
             Timeline(playback: playback, result: result)
-                .padding(.horizontal, 16).padding(.top, 12)
+                .padding(.horizontal, 24).padding(.top, 10)
 
-            HStack(spacing: 10) {
-                OutlineButton(title: "Edit graphic", systemImage: "slider.horizontal.3", height: 52) { sheet = .data }
-                CreamButton(title: "Preview →", height: 52, action: goPreview)
-            }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            panel
+                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+                .animation(.easeOut(duration: 0.2), value: step)
         }
         .bareScreen()
-        .sheet(item: $sheet) { tab in
-            EditGraphicSheet(tab: tab, look: $look, result: $result, duration: playback.duration,
-                             recount: { Task { await runDetection() } })
-                .presentationDetents([.medium, .large])
-        }
         .task { await load() }
         .onChange(of: look) { _, _ in persist() }
         .onChange(of: result) { _, _ in persist() }
         .onDisappear { playback.pause() }
+    }
+
+    // MARK: Panels
+
+    @ViewBuilder private var panel: some View {
+        switch step {
+        case 1: exerciseStep
+        case 2: numberStep
+        default: lookStep
+        }
+    }
+
+    private var exerciseStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("What are you doing?").font(AppFont.ui(24, .light))
+            FlowLayout(spacing: 8) {
+                ForEach(ChallengeItem.exercises, id: \.self) { e in
+                    Chip(title: e, selected: result.exercise == e, small: true) { pick(e) }
+                }
+            }
+            TextField("", text: $customExercise, prompt: Text("Something else? Type it").foregroundStyle(Theme.secondary))
+                .font(AppFont.ui(17))
+                .focused($typing)
+                .submitLabel(.done)
+                .padding(.vertical, 10)
+                .overlay(alignment: .bottom) { Rule() }
+                .onSubmit { useCustomExercise() }
+            CreamButton(title: "Next", height: 52) {
+                useCustomExercise()
+                goTo(2)
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private var numberStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Your number").font(AppFont.ui(24, .light))
+                Spacer()
+                TextTabs(items: ["Reps", "Time", "Weight"], selection: Binding(
+                    get: { result.unit == .reps ? "Reps" : (result.unit == .sec ? "Time" : "Weight") },
+                    set: { setKind($0) }), size: 16)
+            }
+
+            countLine
+
+            HStack(spacing: 18) {
+                stepButton("minus") { bump(-1) }
+                Text(result.valueText).font(AppFont.mono(44, light: true)).frame(minWidth: 96)
+                    .contentTransition(.numericText())
+                stepButton("plus") { bump(1) }
+                Spacer()
+                if result.unit == .kg || result.unit == .lb {
+                    unitPicker(selection: Binding(get: { result.unit }, set: { result.unit = $0 }))
+                } else {
+                    Text(result.unit.short).font(AppFont.ui(17)).foregroundStyle(Theme.secondary)
+                }
+            }
+
+            if result.unit == .reps { weightRow }
+            if result.unit == .sec { timingRow }
+
+            CreamButton(title: "Next", height: 52) { goTo(3) }
+                .padding(.top, 2)
+        }
+    }
+
+    /// Detection status, or how to set the number by hand.
+    @ViewBuilder private var countLine: some View {
+        switch detect {
+        case .running:
+            HStack(spacing: 8) {
+                ProgressView().tint(Theme.text).scaleEffect(0.8)
+                Text(result.unit == .reps ? "Counting your reps…" : "Finding when you start and stop…")
+                    .font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+            }
+        case .found:
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles").foregroundStyle(Theme.guide)
+                Text(foundText).font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                Spacer()
+                Button("Count again") { Task { await runDetection(force: true) } }
+                    .font(AppFont.ui(14)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
+            }
+        case .none:
+            HStack {
+                Text("Couldn't count this clip. Set your number below.").font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                Spacer()
+                Button("Try again") { Task { await runDetection(force: true) } }
+                    .font(AppFont.ui(14)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
+            }
+        case .idle:
+            Text(result.unit == .kg || result.unit == .lb ? "The weight stays on screen for the whole video." : "Set your number below.")
+                .font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
+        }
+    }
+
+    private var foundText: String {
+        guard let s = suggestion else { return "" }
+        if s.unit == .reps { return "We counted \(Int(s.value)) reps. Adjust if needed." }
+        if let a = s.activeStart, let b = s.activeEnd { return "\(Int(s.value)) sec of work, \(mmss(a)) → \(mmss(b))" }
+        return "\(Int(s.value)) sec of work"
+    }
+
+    private var weightRow: some View {
+        HStack(spacing: 10) {
+            if let load = result.load {
+                Text("With").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
+                Button { result.load = max(0, load - (result.loadUnit == .kg ? 2.5 : 5)) } label: { Image(systemName: "minus") }
+                Text(LookEvaluator.format(load, unit: .kg)).font(AppFont.mono(20)).frame(minWidth: 52)
+                Button { result.load = load + (result.loadUnit == .kg ? 2.5 : 5) } label: { Image(systemName: "plus") }
+                unitPicker(selection: Binding(get: { result.loadUnit ?? .lb }, set: { result.loadUnit = $0 }))
+                Spacer()
+                Button { result.load = nil } label: { Image(systemName: "xmark").foregroundStyle(Theme.secondary) }
+                    .accessibilityLabel("Remove weight")
+            } else {
+                Button { result.load = 35; result.loadUnit = result.loadUnit ?? .lb } label: {
+                    Label("Add weight", systemImage: "plus").font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                }
+                Spacer()
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.text)
+    }
+
+    private var timingRow: some View {
+        HStack(spacing: 10) {
+            timeButton("Starts", result.activeStart ?? 0) { result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5) }
+            timeButton("Ends", result.activeEnd ?? playback.duration) { result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5) }
+        }
+    }
+
+    /// Shows a time; tapping it sets it to where the video is paused.
+    private func timeButton(_ label: String, _ t: Double, set: @escaping () -> Void) -> some View {
+        Button(action: set) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label.uppercased()).font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+                Text(mmss(t)).font(AppFont.mono(17))
+                Text("Tap to set here").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.text)
+    }
+
+    private var lookStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Make it yours").font(AppFont.ui(24, .light))
+            Text("Drag the number on the video. Pinch to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+            HStack(spacing: 8) {
+                ForEach(result.senderValue != nil ? LookStyle.allCases : [.quiet, .ring]) { s in
+                    Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+                }
+                Spacer()
+                ForEach(RepLook.palette, id: \.name) { item in
+                    Button { look.color = item.color } label: {
+                        Circle().fill(Color(item.color)).frame(width: 24, height: 24)
+                            .overlay(Circle().stroke(Theme.text, lineWidth: look.color == item.color ? 2 : 0).padding(-3))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.name)
+                }
+            }
+            HStack(spacing: 8) {
+                Text("Label").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                ForEach(LabelMode.allCases) { m in
+                    Chip(title: m.title, selected: look.labelMode == m, small: true) {
+                        look.labelMode = m
+                        typing = m == .custom
+                    }
+                }
+            }
+            if look.labelMode == .custom {
+                TextField("", text: $look.customLabel, prompt: Text("Your label, up to 24 characters").foregroundStyle(Theme.secondary))
+                    .font(AppFont.ui(17))
+                    .focused($typing)
+                    .submitLabel(.done)
+                    .padding(.vertical, 10)
+                    .overlay(alignment: .bottom) { Rule() }
+                    .onChange(of: look.customLabel) { _, v in if v.count > 24 { look.customLabel = String(v.prefix(24)) } }
+            }
+            CreamButton(title: "Preview →", height: 52) {
+                typing = false
+                playback.pause()
+                app.push(.preview(projectID))
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    // MARK: Pieces
+
+    private func unitPicker(selection: Binding<LookUnit>) -> some View {
+        HStack(spacing: 6) {
+            ForEach([LookUnit.kg, .lb]) { u in
+                Chip(title: u.short, selected: selection.wrappedValue == u, small: true) { selection.wrappedValue = u }
+            }
+        }
+    }
+
+    private func stepButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Theme.text)
+                .frame(width: 44, height: 44).overlay(Circle().stroke(Theme.outline))
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
     }
 
     private func stageSize(_ s: CGSize) -> CGSize {
@@ -117,8 +326,8 @@ struct StudioScreen: View {
         let frame = LookRenderer(canvasSize: canvas).frame(look, result)
         return Rectangle()
             .fill(Color.white.opacity(0.001))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(dragStart == nil ? 0 : 0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-            .frame(width: frame.width + 24, height: frame.height + 24)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(dragStart == nil ? 0.25 : 0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+            .frame(width: frame.width + 20, height: frame.height + 20)
             .position(x: frame.midX, y: frame.midY)
             .gesture(
                 DragGesture(minimumDistance: 2)
@@ -152,57 +361,47 @@ struct StudioScreen: View {
             .accessibilityLabel("Graphic. Drag to move, pinch to resize.")
     }
 
-    @ViewBuilder private var detectionCard: some View {
-        switch detect {
-        case .idle:
-            EmptyView()
-        case .running:
-            HStack(spacing: 10) {
-                ProgressView().tint(Theme.text)
-                Text(result.unit == .reps ? "Counting your reps…" : "Finding when you start…").font(AppFont.ui(15))
-                Spacer()
-            }
-            .padding(14)
-            .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 14))
-        case .found(let s):
-            VStack(alignment: .leading, spacing: 10) {
-                if s.unit == .reps {
-                    Text("We counted \(Int(s.value)) reps").font(AppFont.ui(17))
-                } else {
-                    Text("You kept going for \(Int(s.value)) sec").font(AppFont.ui(17))
-                    if let a = s.activeStart, let b = s.activeEnd {
-                        Text("\(mmss(a)) → \(mmss(b))").font(AppFont.mono(13)).foregroundStyle(Theme.secondary)
-                    }
-                }
-                HStack(spacing: 8) {
-                    Chip(title: "Use", selected: true, small: true) { apply(s) }
-                    Chip(title: "Edit", selected: false, small: true) { apply(s); sheet = .data }
-                    Chip(title: "Recount", selected: false, small: true) { Task { await runDetection() } }
-                    Spacer()
-                    Button { detect = .idle } label: { Image(systemName: "xmark").foregroundStyle(Theme.secondary) }.buttonStyle(.plain)
-                }
-            }
-            .padding(14)
-            .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 14))
-        case .none:
-            HStack {
-                Text("Couldn't count this one. Set your number in Edit graphic.").font(AppFont.ui(14)).foregroundStyle(Theme.soft)
-                Spacer()
-                Button { detect = .idle } label: { Image(systemName: "xmark").foregroundStyle(Theme.secondary) }.buttonStyle(.plain)
-            }
-            .padding(14)
-            .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 14))
-        }
+    // MARK: Actions
+
+    private func pick(_ exercise: String) {
+        result.exercise = exercise
+        customExercise = ""
+        let unit = ChallengeItem.defaultUnit(for: exercise)
+        if unit != result.unit { result.unit = unit; result.repTimes = []; result.activeStart = nil; result.activeEnd = nil }
     }
 
-    private func apply(_ s: MotionSuggestion) {
-        result.unit = s.unit
-        result.value = s.value
-        result.repTimes = s.repTimes
-        result.activeStart = s.activeStart
-        result.activeEnd = s.activeEnd
-        result.confirmed = true
-        detect = .idle
+    private func useCustomExercise() {
+        let t = customExercise.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty { result.exercise = String(t.prefix(24)); result.unit = result.unit == .sec ? .sec : .reps }
+        typing = false
+    }
+
+    private func setKind(_ kind: String) {
+        let unit: LookUnit = kind == "Reps" ? .reps : (kind == "Time" ? .sec : (result.loadUnit ?? .lb))
+        guard unit != result.unit else { return }
+        result.unit = unit
+        result.repTimes = []
+        if unit != .sec { result.activeStart = nil; result.activeEnd = nil }
+        if unit == .kg || unit == .lb { detect = .idle; if result.value < 5 { result.value = 35 } }
+        else { Task { await runDetection(force: true) } }
+    }
+
+    private func bump(_ dir: Double) {
+        let stepSize = result.unit == .kg ? 2.5 : (result.unit == .lb ? 5 : 1)
+        result.value = max(0, result.value + dir * stepSize)
+        // A typed number replaces the counted rep marks.
+        if result.unit == .reps, Int(result.value) != result.repTimes.count { result.repTimes = [] }
+    }
+
+    private func goTo(_ s: Int) {
+        typing = false
+        step = s
+        if s == 2 { Task { await runDetection(force: false) } }
+    }
+
+    private func goBack() {
+        typing = false
+        if step > 1 && !(step == 2 && result.challengeID != nil) { step -= 1 } else { app.pop() }
     }
 
     private func load() async {
@@ -211,17 +410,39 @@ struct StudioScreen: View {
         look = p.look ?? RepLook()
         result = p.result ?? RepResult()
         playback.load(url: url)
+        // Challenge attempts already know the exercise.
+        if result.challengeID != nil { step = 2 }
         if app.detectOnOpen.contains(projectID) {
             app.detectOnOpen.remove(projectID)
-            await runDetection()
+            if step == 2 { await runDetection(force: true) }
+        } else {
+            countedFor = key
         }
     }
 
-    private func runDetection() async {
+    private var key: String { result.exercise + "|" + result.unit.rawValue }
+
+    /// Counts once per exercise and kind, unless asked again.
+    private func runDetection(force: Bool) async {
+        guard result.unit == .reps || result.unit == .sec else { detect = .idle; return }
+        if !force && countedFor == key { return }
         guard let p = store.project(id: projectID), let url = store.url(for: p) else { return }
+        countedFor = key
         detect = .running
         let s = await MotionAnalyzer.analyze(url: url, exercise: result.exercise, unit: result.unit)
-        if let s, s.value > 0 { detect = .found(s) } else { detect = .none }
+        guard countedFor == key else { return }   // the person changed something meanwhile
+        if let s, s.value > 0 {
+            suggestion = s
+            result.unit = s.unit
+            result.value = s.value
+            result.repTimes = s.repTimes
+            result.activeStart = s.activeStart
+            result.activeEnd = s.activeEnd
+            result.confirmed = true
+            detect = .found
+        } else {
+            detect = .none
+        }
     }
 
     private func persist() {
@@ -230,10 +451,34 @@ struct StudioScreen: View {
         store.update(projectID) { $0.look = l; $0.result = r }
         UserDefaults.standard.set(r.exercise, forKey: "rep.lastExercise")
     }
+}
 
-    private func goPreview() {
-        playback.pause()
-        app.push(.preview(projectID))
+/// Wraps chips onto as many lines as they need.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0 && x + s.width > width { y += row + spacing; x = 0; row = 0 }
+            x += s.width + spacing
+            row = max(row, s.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + row)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX && x + s.width > bounds.maxX { y += row + spacing; x = bounds.minX; row = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            row = max(row, s.height)
+        }
     }
 }
 
@@ -281,174 +526,6 @@ struct Timeline: View {
         .accessibilityElement()
         .accessibilityLabel("Timeline")
         .accessibilityValue("\(mmss(playback.currentTime)) of \(mmss(playback.duration))")
-    }
-}
-
-// MARK: - Edit graphic sheet
-
-enum EditTab: String, Identifiable, CaseIterable {
-    case data = "Data", style = "Style", timing = "Timing"
-    var id: String { rawValue }
-}
-
-struct EditGraphicSheet: View {
-    @State var tab: EditTab
-    @Binding var look: RepLook
-    @Binding var result: RepResult
-    let duration: Double
-    let recount: () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var customExercise = ""
-
-    var body: some View {
-        SheetChrome {
-            HStack {
-                TextTabs(items: EditTab.allCases.map(\.rawValue), selection: Binding(get: { tab.rawValue }, set: { tab = EditTab(rawValue: $0) ?? .data }), size: 20)
-                Spacer()
-                Button("Done") { dismiss() }.font(AppFont.ui(16)).foregroundStyle(Theme.text).buttonStyle(.plain)
-            }
-            .padding(.bottom, 18)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    switch tab {
-                    case .data: dataTab
-                    case .style: styleTab
-                    case .timing: timingTab
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    private var dataTab: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            group("Exercise") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(ChallengeItem.exercises, id: \.self) { e in
-                            Chip(title: e, selected: result.exercise == e, small: true) {
-                                result.exercise = e
-                                result.unit = ChallengeItem.defaultUnit(for: e)
-                            }
-                        }
-                    }
-                }
-                TextField("", text: $customExercise, prompt: Text("Or type your own").foregroundStyle(Theme.secondary))
-                    .font(AppFont.ui(16))
-                    .padding(.vertical, 8)
-                    .overlay(alignment: .bottom) { Rule() }
-                    .onSubmit { let t = customExercise.trimmingCharacters(in: .whitespaces); if !t.isEmpty { result.exercise = String(t.prefix(24)) } }
-            }
-            group("Your number") {
-                HStack(spacing: 18) {
-                    stepButton("minus") { result.value = max(0, result.value - result.unit.step); result.repTimes = [] }
-                    Text(result.valueText).font(AppFont.mono(40, light: true)).frame(minWidth: 90)
-                    stepButton("plus") { result.value += result.unit.step; result.repTimes = [] }
-                    Spacer()
-                }
-                HStack(spacing: 8) {
-                    ForEach(LookUnit.allCases) { u in
-                        Chip(title: u.short, selected: result.unit == u, small: true) { result.unit = u }
-                    }
-                }
-            }
-            group("Label") {
-                HStack(spacing: 8) {
-                    ForEach(LabelMode.allCases) { m in
-                        Chip(title: m.title, selected: look.labelMode == m, small: true) { look.labelMode = m }
-                    }
-                }
-                if look.labelMode == .custom {
-                    TextField("", text: $look.customLabel, prompt: Text("Up to 24 characters").foregroundStyle(Theme.secondary))
-                        .font(AppFont.ui(16))
-                        .padding(.vertical, 8)
-                        .overlay(alignment: .bottom) { Rule() }
-                        .onChange(of: look.customLabel) { _, v in if v.count > 24 { look.customLabel = String(v.prefix(24)) } }
-                }
-            }
-            Button { recount(); dismiss() } label: {
-                Label(result.unit == .reps ? "Count my reps again" : "Find my working time again", systemImage: "sparkles")
-                    .font(AppFont.ui(15)).foregroundStyle(Theme.soft)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var styleTab: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            group("Style") {
-                HStack(spacing: 8) {
-                    ForEach(availableStyles) { s in
-                        Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
-                    }
-                }
-            }
-            group("Colour") {
-                HStack(spacing: 14) {
-                    ForEach(RepLook.palette, id: \.name) { item in
-                        Button { look.color = item.color } label: {
-                            Circle().fill(Color(item.color)).frame(width: 34, height: 34)
-                                .overlay(Circle().stroke(Theme.text, lineWidth: look.color == item.color ? 2 : 0).padding(-4))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.name)
-                    }
-                }
-                .padding(.leading, 4)
-            }
-            group("Size") {
-                Slider(value: $look.scale, in: 0.5...2.4)
-            }
-            Button("Centre it") { look.x = 0.5 - 0.15 * look.scale }
-                .font(AppFont.ui(15)).foregroundStyle(Theme.soft).buttonStyle(.plain)
-        }
-    }
-
-    private var availableStyles: [LookStyle] {
-        result.senderValue != nil ? LookStyle.allCases : [.quiet, .ring]
-    }
-
-    private var timingTab: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            if result.unit == .sec {
-                let d = max(duration, 1)
-                group("Starts at \(mmss(result.activeStart ?? 0))") {
-                    Slider(value: Binding(get: { result.activeStart ?? 0 }, set: { result.activeStart = min($0, (result.activeEnd ?? d) - 0.5) }), in: 0...d)
-                }
-                group("Ends at \(mmss(result.activeEnd ?? d))") {
-                    Slider(value: Binding(get: { result.activeEnd ?? d }, set: { result.activeEnd = max($0, (result.activeStart ?? 0) + 0.5) }), in: 0...d)
-                }
-                Text("The clock counts down from your number once you start.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-            } else if result.unit == .reps {
-                group(result.repTimes.isEmpty ? "No rep marks" : "\(result.repTimes.count) rep marks") {
-                    Text(result.repTimes.isEmpty
-                         ? "The number stays still. Count your reps to make it tick up with each one."
-                         : "The number ticks up at each mark on the timeline.")
-                        .font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                    if !result.repTimes.isEmpty {
-                        Button("Clear marks") { result.repTimes = [] }.font(AppFont.ui(15)).foregroundStyle(Theme.soft).buttonStyle(.plain)
-                    }
-                }
-            } else {
-                Text("Weight stays on screen for the whole video.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
-            }
-        }
-    }
-
-    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title.uppercased()).font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
-            content()
-        }
-    }
-
-    private func stepButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Theme.text)
-                .frame(width: 44, height: 44).overlay(Circle().stroke(Theme.outline))
-        }
-        .buttonStyle(.plain)
     }
 }
 

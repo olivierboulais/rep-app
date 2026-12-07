@@ -51,9 +51,9 @@ enum LabelMode: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .exercise: return "Exercise name"
+        case .exercise: return "Exercise"
         case .custom: return "Custom"
-        case .none: return "No label"
+        case .none: return "None"
         }
     }
 }
@@ -87,6 +87,9 @@ struct RepResult: Codable, Hashable {
     var exercise: String = "Battle ropes"
     var value: Double = 30
     var unit: LookUnit = .sec
+    /// Optional weight lifted, shown with reps ("25 reps · 35 lb").
+    var load: Double? = nil
+    var loadUnit: LookUnit? = nil
     /// Timed efforts: when the effort starts and ends in the clip.
     var activeStart: Double? = nil
     var activeEnd: Double? = nil
@@ -101,7 +104,13 @@ struct RepResult: Codable, Hashable {
     var confirmed = false
 
     var valueText: String { LookEvaluator.format(value, unit: unit) }
-    var summary: String { valueText + " " + unit.short }
+    var loadText: String? {
+        guard unit == .reps, let load, load > 0 else { return nil }
+        return LookEvaluator.format(load, unit: .kg) + " " + (loadUnit ?? .lb).short
+    }
+    var summary: String { valueText + " " + unit.short + (loadText.map { " · " + $0 } ?? "") }
+    /// The small word under the number: "REPS", or "REPS · 35 LB".
+    var graphicLabel: String { unit.graphicLabel + (loadText.map { " · " + $0.uppercased() } ?? "") }
 }
 
 /// A saved look the person can reuse (PRD §20).
@@ -205,7 +214,7 @@ struct LookRenderer {
             ctx.setFillColor(color)
             ctx.fill(CGRect(x: 0, y: lineY, width: 34 * k, height: 1.5 * k))
             let labFont = FontBook.named("JetBrainsMono-Regular", size: 11 * k)
-            let lab = TextRun(r.unit.graphicLabel, font: labFont, color: color, tabularNumbers: false)
+            let lab = TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false)
             let labBase = lineY + 8 * k + TextRun.capHeight(labFont)
             lab.draw(at: CGPoint(x: 0, y: labBase), in: ctx)
             bottom = labBase
@@ -229,7 +238,7 @@ struct LookRenderer {
             let num = TextRun(value, font: numFont, color: color)
             num.draw(at: CGPoint(x: (d - num.width) / 2, y: d / 2 + TextRun.capHeight(numFont) / 2 - 4 * k), in: ctx)
             let labFont = FontBook.named("JetBrainsMono-Regular", size: 9 * k)
-            let lab = TextRun(r.unit.graphicLabel, font: labFont, color: color, tabularNumbers: false)
+            let lab = TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false)
             lab.draw(at: CGPoint(x: (d - lab.width) / 2, y: d / 2 + 22 * k), in: ctx)
             bottom = d
         case .challenge:

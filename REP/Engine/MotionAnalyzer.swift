@@ -14,60 +14,78 @@ struct MotionSuggestion: Equatable {
 
 /// On-device rep counting and effort timing with Apple's body-pose
 /// detection. No network, no external AI service (PRD §4).
+///
+/// Reps: several body signals are measured (heights and joint angles, scaled
+/// to the person's torso so distance from the camera doesn't matter). The one
+/// that repeats most clearly in this clip is used, with a small preference
+/// for the signals that usually fit the named exercise.
 enum MotionAnalyzer {
-    /// Which signal to watch for each exercise.
     enum Kind {
-        case reps(Signal)
+        case reps
         case dynamicHold   // keeps moving: battle ropes, sled push
         case hang          // still, wrists above the head
         case plank         // still, body horizontal
     }
 
-    enum Signal { case shoulders, neckToWrists, wristsToHips, hips }
+    /// Body signals a rep can show up in.
+    enum Signal: CaseIterable {
+        case shoulderHeight, hipHeight, headHeight, wristHeight, wristToShoulder
+        case elbowAngle, kneeAngle, hipAngle
+
+        var isAngle: Bool { self == .elbowAngle || self == .kneeAngle || self == .hipAngle }
+    }
 
     static func kind(for exercise: String, unit: LookUnit) -> Kind {
         let e = exercise.lowercased()
-        if unit == .reps {
-            if e.contains("pull") { return .reps(.neckToWrists) }
-            if e.contains("swing") { return .reps(.wristsToHips) }
-            if e.contains("squat") { return .reps(.hips) }
-            return .reps(.shoulders)
-        }
+        if unit == .reps { return .reps }
         if e.contains("hang") { return .hang }
         if e.contains("plank") { return .plank }
         return .dynamicHold
     }
 
+    /// Signals that usually carry the movement for an exercise.
+    static func preferred(for exercise: String) -> Set<Signal> {
+        let e = exercise.lowercased()
+        if e.contains("pull") || e.contains("chin") || e.contains("muscle") { return [.headHeight, .shoulderHeight, .elbowAngle, .wristToShoulder] }
+        if e.contains("push") || e.contains("dip") || e.contains("bench") { return [.shoulderHeight, .headHeight, .elbowAngle] }
+        if e.contains("squat") || e.contains("lunge") || e.contains("jump") || e.contains("thruster") { return [.hipHeight, .kneeAngle, .headHeight] }
+        if e.contains("swing") || e.contains("deadlift") || e.contains("clean") || e.contains("row") { return [.wristHeight, .hipAngle, .wristToShoulder] }
+        if e.contains("press") || e.contains("curl") || e.contains("raise") { return [.wristToShoulder, .elbowAngle, .wristHeight] }
+        if e.contains("sit") || e.contains("crunch") { return [.headHeight, .hipAngle, .shoulderHeight] }
+        return []
+    }
+
+    // MARK: Entry point
+
     /// Analyses a clip. Returns nil when it can't tell with reasonable confidence.
     static func analyze(url: URL, exercise: String, unit: LookUnit) async -> MotionSuggestion? {
         let asset = AVURLAsset(url: url)
         guard let duration = try? await asset.load(.duration).seconds, duration.isFinite, duration > 0.5 else { return nil }
-        let step = max(0.1, duration / 600)
+        // ~15 samples a second, at most 900 frames.
+        let step = max(1.0 / 15.0, duration / 900)
         let times = stride(from: 0.0, to: duration, by: step).map { $0 }
 
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 360, height: 360)
+        generator.maximumSize = CGSize(width: 640, height: 640)
         let tol = CMTime(seconds: step / 2, preferredTimescale: 600)
         generator.requestedTimeToleranceBefore = tol
         generator.requestedTimeToleranceAfter = tol
 
-        var poses: [Pose?] = []
-        poses.reserveCapacity(times.count)
-        for t in times {
+        var poses = [Pose?](repeating: nil, count: times.count)
+        let cmTimes = times.map { CMTime(seconds: $0, preferredTimescale: 600) }
+        for await result in generator.images(for: cmTimes) {
             if Task.isCancelled { return nil }
-            guard let image = try? await generator.image(at: CMTime(seconds: t, preferredTimescale: 600)).image else {
-                poses.append(nil); continue
+            let i = Int((result.requestedTime.seconds / step).rounded())
+            if i >= 0, i < poses.count, let image = try? result.image {
+                poses[i] = detectPose(in: image)
             }
-            poses.append(detectPose(in: image))
         }
-        guard poses.compactMap({ $0 }).count >= max(5, poses.count / 4) else { return nil }
+        guard poses.compactMap({ $0 }).count >= max(5, poses.count / 3) else { return nil }
 
         switch kind(for: exercise, unit: unit) {
-        case .reps(let signal):
-            let values = poses.map { $0.flatMap { signalValue($0, signal) } }
-            let reps = countReps(values, times: times)
-            guard reps.count > 0 else { return nil }
+        case .reps:
+            guard let reps = bestReps(poses: poses, times: times, prefer: preferred(for: exercise)), !reps.isEmpty else { return nil }
             return MotionSuggestion(unit: .reps, value: Double(reps.count), repTimes: reps)
         case .dynamicHold:
             let energy = motionEnergy(poses)
@@ -75,17 +93,17 @@ enum MotionAnalyzer {
             return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
         case .hang:
             let flags = poses.map { p -> Bool in
-                guard let p, let nose = p[.nose] ?? p[.neck], let lw = p[.leftWrist], let rw = p[.rightWrist] else { return false }
-                return lw.y > nose.y && rw.y > nose.y
+                guard let p, let head = p[.nose] ?? p[.neck], let w = p.mid(.leftWrist, .rightWrist) else { return false }
+                return w.y > head.y
             }
-            guard let w = activeWindow(flags, times: times, step: step) else { return nil }
+            guard let w = activeWindow(smoothFlags(flags), times: times, step: step) else { return nil }
             return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
         case .plank:
             let flags = poses.map { p -> Bool in
-                guard let p, let s = p.mid(.leftShoulder, .rightShoulder), let a = p.mid(.leftAnkle, .rightAnkle) else { return false }
-                return abs(s.y - a.y) < 0.18 && abs(s.x - a.x) > 0.25
+                guard let p, let s = p.mid(.leftShoulder, .rightShoulder), let a = p.mid(.leftAnkle, .rightAnkle) ?? p.mid(.leftKnee, .rightKnee) else { return false }
+                return abs(s.y - a.y) < 0.6 * abs(s.x - a.x)
             }
-            guard let w = activeWindow(flags, times: times, step: step) else { return nil }
+            guard let w = activeWindow(smoothFlags(flags), times: times, step: step) else { return nil }
             return MotionSuggestion(unit: .sec, value: (w.1 - w.0).rounded(), activeStart: w.0, activeEnd: w.1)
         }
     }
@@ -93,6 +111,7 @@ enum MotionAnalyzer {
     // MARK: Pose
 
     struct Pose {
+        /// Points with x scaled by the image aspect, so distances and angles are true.
         var points: [VNHumanBodyPoseObservation.JointName: CGPoint]
         subscript(_ j: VNHumanBodyPoseObservation.JointName) -> CGPoint? { points[j] }
         func mid(_ a: VNHumanBodyPoseObservation.JointName, _ b: VNHumanBodyPoseObservation.JointName) -> CGPoint? {
@@ -103,94 +122,215 @@ enum MotionAnalyzer {
             default: return nil
             }
         }
+        /// Neck to mid-hip, the body's own ruler.
+        var torso: Double? {
+            guard let n = points[.neck] ?? mid(.leftShoulder, .rightShoulder), let h = mid(.leftHip, .rightHip) else { return nil }
+            let d = Double(hypot(n.x - h.x, n.y - h.y))
+            return d > 0.02 ? d : nil
+        }
     }
 
     static func detectPose(in image: CGImage) -> Pose? {
         let request = VNDetectHumanBodyPoseRequest()
         let handler = VNImageRequestHandler(cgImage: image, options: [:])
         guard (try? handler.perform([request])) != nil,
-              let obs = request.results?.max(by: { $0.confidence < $1.confidence }),
+              let obs = request.results?.max(by: { area($0) < area($1) }),
               let all = try? obs.recognizedPoints(.all) else { return nil }
+        let aspect = CGFloat(image.width) / CGFloat(max(1, image.height))
         var pts: [VNHumanBodyPoseObservation.JointName: CGPoint] = [:]
-        for (name, p) in all where p.confidence > 0.3 { pts[name] = p.location }
-        return pts.count >= 4 ? Pose(points: pts) : nil
+        for (name, p) in all where p.confidence > 0.25 { pts[name] = CGPoint(x: p.location.x * aspect, y: p.location.y) }
+        return pts.count >= 5 ? Pose(points: pts) : nil
     }
 
-    /// Vision coordinates: origin bottom-left, y up.
-    static func signalValue(_ p: Pose, _ s: Signal) -> Double? {
-        switch s {
-        case .shoulders: return p.mid(.leftShoulder, .rightShoulder).map { Double($0.y) }
-        case .hips: return p.mid(.leftHip, .rightHip).map { Double($0.y) }
-        case .neckToWrists:
-            guard let n = p[.neck] ?? p[.nose], let w = p.mid(.leftWrist, .rightWrist) else { return nil }
-            return Double(n.y - w.y)
-        case .wristsToHips:
-            guard let w = p.mid(.leftWrist, .rightWrist), let h = p.mid(.leftHip, .rightHip) else { return nil }
-            return Double(w.y - h.y)
+    /// Picks the biggest person in frame (the one training, not the crowd).
+    private static func area(_ o: VNHumanBodyPoseObservation) -> CGFloat {
+        guard let pts = try? o.recognizedPoints(.all).values.filter({ $0.confidence > 0.25 }), pts.count > 2 else { return 0 }
+        let xs = pts.map(\.location.x), ys = pts.map(\.location.y)
+        return (xs.max()! - xs.min()!) * (ys.max()! - ys.min()!)
+    }
+
+    static func angle(_ a: CGPoint?, _ b: CGPoint?, _ c: CGPoint?) -> Double? {
+        guard let a, let b, let c else { return nil }
+        let v1 = CGVector(dx: a.x - b.x, dy: a.y - b.y), v2 = CGVector(dx: c.x - b.x, dy: c.y - b.y)
+        let n = hypot(v1.dx, v1.dy) * hypot(v2.dx, v2.dy)
+        guard n > 0 else { return nil }
+        return Double(acos(max(-1, min(1, (v1.dx * v2.dx + v1.dy * v2.dy) / n))))
+    }
+
+    /// Mean of the left and right angle, or whichever side is visible.
+    static func sideAngle(_ p: Pose, _ l: (VNHumanBodyPoseObservation.JointName, VNHumanBodyPoseObservation.JointName, VNHumanBodyPoseObservation.JointName),
+                          _ r: (VNHumanBodyPoseObservation.JointName, VNHumanBodyPoseObservation.JointName, VNHumanBodyPoseObservation.JointName)) -> Double? {
+        let a = angle(p[l.0], p[l.1], p[l.2]), b = angle(p[r.0], p[r.1], p[r.2])
+        switch (a, b) {
+        case let (x?, y?): return (x + y) / 2
+        default: return a ?? b
         }
+    }
+
+    /// Vision coordinates: origin bottom-left, y up. Heights are divided by
+    /// the torso so a near or far camera gives the same numbers.
+    static func signalValue(_ p: Pose, _ s: Signal, torso: Double) -> Double? {
+        func h(_ pt: CGPoint?) -> Double? { pt.map { Double($0.y) / torso } }
+        switch s {
+        case .shoulderHeight: return h(p.mid(.leftShoulder, .rightShoulder))
+        case .hipHeight: return h(p.mid(.leftHip, .rightHip))
+        case .headHeight: return h(p[.nose] ?? p[.neck])
+        case .wristHeight: return h(p.mid(.leftWrist, .rightWrist))
+        case .wristToShoulder:
+            guard let w = p.mid(.leftWrist, .rightWrist), let s = p.mid(.leftShoulder, .rightShoulder) else { return nil }
+            return Double(w.y - s.y) / torso
+        case .elbowAngle: return sideAngle(p, (.leftShoulder, .leftElbow, .leftWrist), (.rightShoulder, .rightElbow, .rightWrist))
+        case .kneeAngle: return sideAngle(p, (.leftHip, .leftKnee, .leftAnkle), (.rightHip, .rightKnee, .rightAnkle))
+        case .hipAngle: return sideAngle(p, (.leftShoulder, .leftHip, .leftKnee), (.rightShoulder, .rightHip, .rightKnee))
+        }
+    }
+
+    // MARK: Choosing the signal
+
+    struct Candidate {
+        let signal: Signal
+        let reps: [Double]
+        let score: Double
+    }
+
+    /// Tries every signal and keeps the clearest, most regular one.
+    static func bestReps(poses: [Pose?], times: [Double], prefer: Set<Signal>) -> [Double]? {
+        let torsos = poses.compactMap { $0?.torso }.sorted()
+        guard !torsos.isEmpty else { return nil }
+        let torso = torsos[torsos.count / 2]
+        let dt = times.count > 1 ? times[1] - times[0] : 0.1
+
+        var candidates: [Candidate] = []
+        for s in Signal.allCases {
+            let raw = poses.map { $0.flatMap { signalValue($0, s, torso: torso) } }
+            guard raw.compactMap({ $0 }).count >= raw.count / 2 else { continue }
+            let minAmp = s.isAngle ? 0.30 : 0.08   // ~17°, or 8% of the torso
+            let reps = countReps(raw, times: times, minAmplitude: minAmp)
+            guard !reps.isEmpty else { continue }
+            let filled = fillGaps(raw) ?? []
+            var score = periodicity(movingAverage(filled, window: max(3, Int(0.25 / dt))), dt: dt)
+            score *= regularity(reps)
+            if prefer.contains(s) { score *= 1.25 }
+            candidates.append(Candidate(signal: s, reps: reps, score: score))
+        }
+        guard let best = candidates.max(by: { $0.score < $1.score }), best.score > 0.15 else { return nil }
+        return best.reps
+    }
+
+    /// Peak autocorrelation for rep-like periods (0.6–6 s). 1 is a perfect repeat.
+    static func periodicity(_ v: [Double], dt: Double) -> Double {
+        guard v.count > 10 else { return 0 }
+        let mean = v.reduce(0, +) / Double(v.count)
+        let x = v.map { $0 - mean }
+        let energy = x.reduce(0) { $0 + $1 * $1 }
+        guard energy > 0 else { return 0 }
+        let lo = max(1, Int(0.6 / dt)), hi = min(x.count / 2, Int(6 / dt))
+        guard hi > lo else { return 0 }
+        var best = 0.0
+        for lag in lo...hi {
+            var s = 0.0
+            for i in 0..<(x.count - lag) { s += x[i] * x[i + lag] }
+            best = max(best, s / energy * Double(x.count) / Double(x.count - lag))
+        }
+        return max(0, min(1, best))
+    }
+
+    /// 1 when reps take the same time, lower when they're erratic.
+    static func regularity(_ reps: [Double]) -> Double {
+        guard reps.count >= 3 else { return 0.8 }
+        let gaps = zip(reps.dropFirst(), reps).map { $0 - $1 }
+        let m = gaps.reduce(0, +) / Double(gaps.count)
+        guard m > 0 else { return 0 }
+        let sd = sqrt(gaps.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(gaps.count))
+        return max(0.2, 1 - sd / m)
     }
 
     // MARK: Signal processing
 
-    /// Fills gaps, smooths, then counts full cycles with hysteresis.
-    /// Returns the time each rep finished.
-    static func countReps(_ raw: [Double?], times: [Double]) -> [Double] {
-        var v = raw
-        // Fill gaps by carrying the last value forward/backward.
-        var last: Double? = nil
-        for i in v.indices { if let x = v[i] { last = x } else { v[i] = last } }
-        last = nil
-        for i in v.indices.reversed() { if let x = v[i] { last = x } else { v[i] = last } }
-        let filled = v.compactMap { $0 }
-        guard filled.count == raw.count, filled.count > 8 else { return [] }
-        let smooth = movingAverage(filled, window: 5)
+    /// Linear interpolation across missing samples. Nil if there's nothing to fill from.
+    static func fillGaps(_ raw: [Double?]) -> [Double]? {
+        let known = raw.enumerated().compactMap { i, v in v.map { (i, $0) } }
+        guard let first = known.first, let last = known.last else { return nil }
+        var out = [Double](repeating: 0, count: raw.count)
+        for i in 0..<first.0 { out[i] = first.1 }
+        for i in last.0..<raw.count { out[i] = last.1 }
+        for (a, b) in zip(known, known.dropFirst()) {
+            out[a.0] = a.1
+            let span = b.0 - a.0
+            if span > 1 { for k in 1..<span { out[a.0 + k] = a.1 + (b.1 - a.1) * Double(k) / Double(span) } }
+        }
+        out[last.0] = last.1
+        return out
+    }
+
+    /// Counts full cycles with hysteresis. A rep is leaving the starting
+    /// position and coming back; returns the time each rep finished.
+    static func countReps(_ raw: [Double?], times: [Double], minAmplitude: Double = 0.03) -> [Double] {
+        guard raw.count == times.count, raw.count > 8, let filled = fillGaps(raw) else { return [] }
+        let dt = times[1] - times[0]
+        let smooth = movingAverage(filled, window: max(3, Int((0.2 / dt).rounded()) | 1))
         let sorted = smooth.sorted()
-        let lo = sorted[Int(Double(sorted.count - 1) * 0.1)], hi = sorted[Int(Double(sorted.count - 1) * 0.9)]
+        let lo = sorted[Int(Double(sorted.count - 1) * 0.05)], hi = sorted[Int(Double(sorted.count - 1) * 0.95)]
         let amp = hi - lo
-        guard amp > 0.03 else { return [] }
-        let low = lo + amp * 0.35, high = lo + amp * 0.65
+        guard amp > minAmplitude else { return [] }
+        let low = lo + amp * 0.3, high = lo + amp * 0.7
+
+        // Starting side: where the body sits in the first half second.
+        let head = smooth.prefix(max(3, Int(0.5 / dt)))
+        let startHigh = head.reduce(0, +) / Double(head.count) >= lo + amp / 2
+
         var reps: [Double] = []
-        var state = smooth[0] > high ? 1 : (smooth[0] < low ? -1 : 0)
-        var wentLow = state == -1
+        var away = false
+        var leftAt = 0.0
         for (i, x) in smooth.enumerated() {
-            if x < low { if state != -1 { state = -1; wentLow = true } }
-            else if x > high {
-                if state == -1 && wentLow {
-                    // Back at the top: one full rep.
-                    if reps.last.map({ times[i] - $0 > 0.35 }) ?? true { reps.append(times[i]) }
-                    wentLow = false
-                }
-                state = 1
+            let atStart = startHigh ? x > high : x < low
+            let atFar = startHigh ? x < low : x > high
+            if atFar && !away { away = true; leftAt = times[i] }
+            else if atStart && away {
+                away = false
+                // Too quick to be a rep: a twitch, not a movement.
+                if times[i] - leftAt >= 0.25, reps.last.map({ times[i] - $0 >= 0.4 }) ?? true { reps.append(times[i]) }
             }
         }
         return reps
     }
 
     static func movingAverage(_ v: [Double], window: Int) -> [Double] {
-        guard v.count > window else { return v }
+        guard v.count > window, window > 1 else { return v }
         let h = window / 2
+        var prefix = [0.0]
+        prefix.reserveCapacity(v.count + 1)
+        for x in v { prefix.append(prefix.last! + x) }
         return v.indices.map { i in
             let a = max(0, i - h), b = min(v.count - 1, i + h)
-            return v[a...b].reduce(0, +) / Double(b - a + 1)
+            return (prefix[b + 1] - prefix[a]) / Double(b - a + 1)
         }
     }
 
-    /// Mean keypoint displacement between samples.
+    /// Removes single-frame flickers in yes/no detections.
+    static func smoothFlags(_ f: [Bool]) -> [Bool] {
+        let v = movingAverage(f.map { $0 ? 1 : 0 }, window: 5)
+        return v.map { $0 >= 0.5 }
+    }
+
+    /// Mean keypoint displacement between samples, relative to the torso.
     static func motionEnergy(_ poses: [Pose?]) -> [Double] {
+        let torsos = poses.compactMap { $0?.torso }.sorted()
+        let torso = torsos.isEmpty ? 1 : torsos[torsos.count / 2]
         var out = [Double](repeating: 0, count: poses.count)
         for i in 1..<max(1, poses.count) {
             guard let a = poses[i - 1], let b = poses[i] else { continue }
             var sum = 0.0, n = 0.0
             for (j, p) in b.points { if let q = a.points[j] { sum += Double(hypot(p.x - q.x, p.y - q.y)); n += 1 } }
-            out[i] = n > 0 ? sum / n : 0
+            out[i] = n > 0 ? sum / n / torso : 0
         }
-        return movingAverage(out, window: 5)
+        return movingAverage(out, window: 7)
     }
 
     static func energyThreshold(_ e: [Double]) -> Double {
         let s = e.sorted()
         guard !s.isEmpty else { return 1 }
-        return max(0.004, s[Int(Double(s.count - 1) * 0.9)] * 0.35)
+        return max(0.01, s[Int(Double(s.count - 1) * 0.9)] * 0.35)
     }
 
     /// Longest run of true flags, joining gaps under a second. Needs ≥ 2 s.
