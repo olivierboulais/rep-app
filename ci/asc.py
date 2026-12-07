@@ -103,11 +103,41 @@ def add_internal(email, first, last):
         print(f"Added {email} to '{team['attributes']['name']}'. TestFlight will email them.")
 
 
+def crashes():
+    """Prints the newest TestFlight crash reports with their logs."""
+    aid = app_id()
+    subs = call("GET", f"/apps/{aid}/betaFeedbackCrashSubmissions", params={"limit": 5, "sort": "-createdDate"})
+    if not subs or not subs["data"]:
+        print("No TestFlight crash reports yet.")
+        return
+    for sub in subs["data"]:
+        a = sub["attributes"]
+        print("=" * 70)
+        print("Crash", a.get("createdDate"), "device", a.get("deviceModel"), a.get("osVersion"), "comment:", a.get("comment"))
+        log = call("GET", f"/betaFeedbackCrashSubmissions/{sub['id']}/crashLog")
+        text = ((log or {}).get("data") or {}).get("attributes", {}).get("logText") or ""
+        lines = text.splitlines()
+        # The header, exception and the crashed thread are what matter.
+        keep, in_crashed = [], False
+        for ln in lines:
+            if ln.startswith(("Exception", "Termination", "Crashed Thread", "Triggered by", "Application Specific")) or "crashed" in ln.lower():
+                keep.append(ln)
+            if "Crashed:" in ln:
+                in_crashed = True
+            elif in_crashed and not ln.strip():
+                in_crashed = False
+            if in_crashed:
+                keep.append(ln)
+        print("\n".join(keep[:80]) if keep else "\n".join(lines[:120]))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "invite":
         invite(*sys.argv[2:5])
     elif cmd == "internal":
         add_internal(*sys.argv[2:5])
+    elif cmd == "crashes":
+        crashes()
     elif cmd == "status":
         status()

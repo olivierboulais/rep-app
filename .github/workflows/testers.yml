@@ -28,3 +28,4 @@ jobs:
         run: |
           if [ -n "$EMAIL" ]; then python3 ci/asc.py invite "$EMAIL" "$FIRST" "$LAST"; python3 ci/asc.py internal "$EMAIL" "$FIRST" "$LAST"; fi
           python3 ci/asc.py status
+          python3 ci/asc.py crashes
