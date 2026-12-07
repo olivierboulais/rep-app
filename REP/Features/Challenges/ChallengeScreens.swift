@@ -28,8 +28,6 @@ struct ChallengesScreen: View {
                 }
                 .padding(.top, 8)
 
-                CreamButton(title: "Create a challenge", systemImage: "plus") { app.push(.newChallenge) }
-                    .padding(.top, 14)
 
                 // This week's pick.
                 let f = ChallengeItem.featured
@@ -49,7 +47,10 @@ struct ChallengesScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 18)
+                .padding(.top, 14)
+
+                CreamButton(title: "Create a challenge", systemImage: "plus") { app.push(.newChallenge) }
+                    .padding(.top, 12)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     TextTabs(items: ["All", "Yours"] + TrainingCategory.allCases.map(\.rawValue), selection: $filter, size: 20)
@@ -287,10 +288,6 @@ struct ChallengeDetailScreen: View {
                                 Text("Film it, make the video, then challenge a friend to beat it.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
                             }
                             Text("Go at your own pace. Stop if anything hurts.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                            if c.isCustom {
-                                Button("Delete this challenge", role: .destructive) { confirmDelete = true }
-                                    .font(AppFont.ui(15)).foregroundStyle(Theme.record).buttonStyle(.plain)
-                            }
                         }
                         .padding(18)
                         .padding(.bottom, 120)
@@ -298,7 +295,19 @@ struct ChallengeDetailScreen: View {
                 }
                 .ignoresSafeArea(edges: .top)
 
-                HStack { BackArrow { app.pop() }; Spacer() }.padding(.horizontal, 14)
+                HStack {
+                    BackArrow { app.pop() }
+                    Spacer()
+                    if c.isCustom {
+                        Button { confirmDelete = true } label: {
+                            Image(systemName: "trash").font(.system(size: 19, weight: .light)).foregroundStyle(Theme.text)
+                                .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Delete this challenge")
+                    }
+                }
+                .padding(.horizontal, 14)
             }
             .safeAreaInset(edge: .bottom) {
                 CreamButton(title: "Take it on · \(c.text(c.levels[min(level, c.levels.count - 1)]))") { accept(c) }

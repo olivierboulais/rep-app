@@ -216,7 +216,9 @@ struct DraftsScreen: View {
     @Environment(ProjectStore.self) private var store
     @Environment(AppModel.self) private var app
     @State private var filter = "All"
-    @State private var confirmDelete: Project?
+    @State private var selecting = false
+    @State private var selected: Set<UUID> = []
+    @State private var confirmDelete = false
 
     private var items: [Project] {
         switch filter {
@@ -228,9 +230,12 @@ struct DraftsScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TopBar(title: "Your videos") { app.pop() }
+            TopBar(title: selecting ? (selected.isEmpty ? "Select videos" : "\(selected.count) selected") : "Your videos",
+                   trailing: items.isEmpty ? nil : (selecting ? "Cancel" : "Select"),
+                   trailingAction: { selecting.toggle(); selected = [] }) { app.pop() }
             TextTabs(items: ["All", "Drafts", "Shared"], selection: $filter, size: 22)
                 .padding(.horizontal, 18).padding(.top, 6)
+                .onChange(of: filter) { _, _ in selected = [] }
             if items.isEmpty {
                 Spacer()
                 Text(filter == "Drafts" ? "No drafts. Everything's made." : "Nothing here yet.")
@@ -240,32 +245,76 @@ struct DraftsScreen: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 18) {
                         ForEach(items) { p in
-                            Button { app.push(p.publishedAt == nil ? .studio(p.id) : .watch(p.id)) } label: {
-                                GeometryReader { g in VideoCard(project: p, width: g.size.width) }
-                                    .aspectRatio(9 / 20, contentMode: .fit)
+                            Button { tap(p) } label: {
+                                GeometryReader { g in
+                                    VideoCard(project: p, width: g.size.width)
+                                        .overlay(alignment: .topTrailing) {
+                                            if selecting {
+                                                Image(systemName: selected.contains(p.id) ? "checkmark.circle.fill" : "circle")
+                                                    .font(.system(size: 22))
+                                                    .foregroundStyle(selected.contains(p.id) ? Theme.cream : .white.opacity(0.8))
+                                                    .shadow(color: .black.opacity(0.5), radius: 3)
+                                                    .padding(8)
+                                            }
+                                        }
+                                        .opacity(selecting && !selected.contains(p.id) ? 0.6 : 1)
+                                }
+                                .aspectRatio(9 / 20, contentMode: .fit)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected.contains(p.id) ? .isSelected : [])
                             .contextMenu {
                                 Button("Edit", systemImage: "slider.horizontal.3") { app.push(.studio(p.id)) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = p }
+                                Button("Select", systemImage: "checkmark.circle") { selecting = true; selected.insert(p.id) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { selected = [p.id]; confirmDelete = true }
                             }
                         }
                     }
-                    .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 40)
+                    .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 110)
                 }
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if selecting {
+                HStack(spacing: 10) {
+                    OutlineButton(title: selected.count == items.count ? "Deselect all" : "Select all", height: 52) {
+                        selected = selected.count == items.count ? [] : Set(items.map(\.id))
+                    }
+                    Button { confirmDelete = true } label: {
+                        Label("Delete\(selected.isEmpty ? "" : " \(selected.count)")", systemImage: "trash")
+                            .font(AppFont.ui(17)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .background(Theme.record.opacity(selected.isEmpty ? 0.35 : 1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(selected.isEmpty)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(Theme.background)
+            }
+        }
         .bareScreen()
-        .confirmationDialog("Delete this video?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(selected.count == 1 ? "Delete this video?" : "Delete \(selected.count) videos?",
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
-                if let p = confirmDelete {
+                for p in store.projects where selected.contains(p.id) {
                     store.media.delete("made-\(p.id.uuidString).mp4")
                     store.delete(p)
                 }
-                confirmDelete = nil
+                app.say(selected.count == 1 ? "Video deleted" : "\(selected.count) videos deleted")
+                selected = []
+                selecting = false
             }
         } message: {
-            Text("It's removed from REP. Copies saved to Photos stay there.")
+            Text("They're removed from REP. Copies saved to Photos stay there.")
+        }
+    }
+
+    private func tap(_ p: Project) {
+        if selecting {
+            if selected.contains(p.id) { selected.remove(p.id) } else { selected.insert(p.id) }
+        } else {
+            app.push(p.publishedAt == nil ? .studio(p.id) : .watch(p.id))
         }
     }
 }
