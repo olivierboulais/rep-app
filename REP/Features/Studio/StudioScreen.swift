@@ -219,7 +219,7 @@ struct StudioScreen: View {
                 Button { result.load = nil } label: { Image(systemName: "xmark").foregroundStyle(Theme.secondary) }
                     .accessibilityLabel("Remove weight")
             } else {
-                Button { result.load = 35; result.loadUnit = result.loadUnit ?? .lb } label: {
+                Button { result.load = 35; result.loadUnit = result.loadUnit ?? (UserDefaults.standard.string(forKey: "rep.pref.weightUnit") == "kg" ? .kg : .lb) } label: {
                     Label("Add weight", systemImage: "plus").font(AppFont.ui(15)).foregroundStyle(Theme.soft)
                 }
                 Spacer()
@@ -425,6 +425,7 @@ struct StudioScreen: View {
     /// Counts once per exercise and kind, unless asked again.
     private func runDetection(force: Bool) async {
         guard result.unit == .reps || result.unit == .sec else { detect = .idle; return }
+        if !force, UserDefaults.standard.object(forKey: "rep.pref.autoCount") as? Bool == false { return }
         if !force && countedFor == key { return }
         guard let p = store.project(id: projectID), let url = store.url(for: p) else { return }
         countedFor = key

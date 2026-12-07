@@ -49,6 +49,9 @@ enum Route: Hashable {
     case challenge(String)
     case received
     case attempt(UUID)
+    case profile
+    case settings(SettingsPage)
+    case newChallenge
 }
 
 /// Navigation and short-lived UI state.
@@ -129,52 +132,140 @@ final class AppModel {
 
 // MARK: - Challenge catalogue
 
-/// The challenges shown in the app, with their texture covers.
+/// A challenge: a library one, or one the person made.
 struct ChallengeItem: Identifiable, Hashable {
     let id: String
     let name: String
     let category: TrainingCategory
     let unit: LookUnit
-    let target: Double
+    /// Easy, medium and hard targets.
+    let levels: [Double]
     let focus: String
-    let took: String
     let cover: String
     let rules: String
+    var isCustom = false
 
-    var meta: String { "\(LookEvaluator.format(target, unit: unit)) \(unit.short) · \(focus) · \(took) took it" }
-    var metaShort: String { "\(LookEvaluator.format(target, unit: unit)) \(unit.short) · \(took) took it" }
-    var coverImage: UIImage? { BundleMedia.image("cover-" + cover) }
+    var target: Double { levels.count > 1 ? levels[1] : (levels.first ?? 0) }
+    static let levelNames = ["Easy", "Medium", "Hard"]
 
-    /// The older codec model, for challenge links.
-    var linkChallenge: Challenge {
+    func text(_ v: Double) -> String { "\(LookEvaluator.format(v, unit: unit)) \(unit.short)" }
+    var meta: String { "\(text(target)) · \(focus)" }
+    var metaShort: String { isCustom ? "Yours · \(text(target))" : text(target) }
+    var coverImage: UIImage? { BundleMedia.image("cover-" + cover) ?? BundleMedia.image("cover-custom") }
+
+    /// The codec model, for challenge links.
+    func linkChallenge(target t: Double? = nil) -> Challenge {
         Challenge(id: id, title: name, exercise: name,
                   category: category == .cardio ? .endurance : (category == .mobility ? .mobility : .strength),
                   metric: unit == .reps ? .reps : (unit == .sec ? .duration : .weight),
-                  rules: [rules], suggestedTarget: target)
+                  rules: [String(rules.prefix(140))], suggestedTarget: t ?? target)
+    }
+    var linkChallenge: Challenge { linkChallenge() }
+
+    private static func c(_ id: String, _ name: String, _ cat: TrainingCategory, _ unit: LookUnit, _ levels: [Double],
+                          _ focus: String, _ cover: String, _ rules: String) -> ChallengeItem {
+        ChallengeItem(id: id, name: name, category: cat, unit: unit, levels: levels, focus: focus, cover: cover, rules: rules)
     }
 
-    static let all: [ChallengeItem] = [
-        ChallengeItem(id: "dead-hang", name: "Dead hang", category: .strength, unit: .sec, target: 60, focus: "Grip", took: "2.1k", cover: "deadhang",
-                      rules: "Hang from a bar, arms straight. Film from the side. Let go when your grip says so. Results are self-reported."),
-        ChallengeItem(id: "battle-ropes", name: "Battle ropes", category: .cardio, unit: .sec, target: 30, focus: "Conditioning", took: "1.2k", cover: "ropes",
-                      rules: "Alternate waves, knees soft, keep the ropes moving. Film from the front. Results are self-reported."),
-        ChallengeItem(id: "push-ups", name: "Push-ups", category: .strength, unit: .reps, target: 20, focus: "Chest", took: "860", cover: "pushups",
-                      rules: "Chest to a fist above the floor, arms locked at the top. Count only clean reps. Film from the side."),
-        ChallengeItem(id: "plank", name: "Plank", category: .mobility, unit: .sec, target: 60, focus: "Core", took: "3.0k", cover: "plank",
-                      rules: "Forearms down, body in one line. Stop when your hips sag. Film from the side."),
-        ChallengeItem(id: "kettlebell-swings", name: "Kettlebell swings", category: .strength, unit: .reps, target: 30, focus: "Hips", took: "540", cover: "swings",
-                      rules: "Hinge, snap the hips, bell to chest height. Pick a weight you can swing with a flat back."),
-        ChallengeItem(id: "pull-ups", name: "Pull-ups", category: .strength, unit: .reps, target: 8, focus: "Back", took: "1.4k", cover: "pullups",
-                      rules: "Start from a dead hang, chin over the bar. Bands are fine; say so in the title."),
-        ChallengeItem(id: "sled-push", name: "Sled push", category: .cardio, unit: .sec, target: 20, focus: "Legs", took: "380", cover: "sled",
-                      rules: "Low hips, arms long, drive through the floor. Time one push down the turf."),
+    static let library: [ChallengeItem] = [
+        // Strength
+        c("push-ups", "Push-ups", .strength, .reps, [10, 20, 40], "Chest", "pushups", "Chest to a fist above the floor, arms locked at the top. Film from the side."),
+        c("pull-ups", "Pull-ups", .strength, .reps, [3, 8, 15], "Back", "pullups", "Start from a dead hang, chin over the bar. Bands are fine; say so."),
+        c("squats", "Air squats", .strength, .reps, [25, 50, 100], "Legs", "squats", "Hips below the knees, stand all the way up. Film from the side."),
+        c("dips", "Dips", .strength, .reps, [8, 15, 25], "Triceps", "dips", "Shoulders below the elbows, lock out at the top."),
+        c("chin-ups", "Chin-ups", .strength, .reps, [4, 10, 18], "Biceps", "chinups", "Palms facing you, chin over the bar, full hang between reps."),
+        c("diamond-push-ups", "Diamond push-ups", .strength, .reps, [8, 15, 30], "Triceps", "diamond", "Hands together under the chest, elbows close."),
+        c("pistol-squats", "Pistol squats", .strength, .reps, [3, 8, 15], "Balance", "pistol", "One leg, other leg forward, hip to heel and back up. Count each side."),
+        c("kettlebell-swings", "Kettlebell swings", .strength, .reps, [20, 30, 50], "Hips", "swings", "Hinge, snap the hips, bell to chest height. Pick a weight you can swing with a flat back."),
+        c("deadlift", "Deadlift", .strength, .reps, [3, 5, 8], "Posterior chain", "deadlift", "Pick a weight you can move with a flat back. Add it as your weight."),
+        c("bench-press", "Bench press", .strength, .reps, [3, 5, 8], "Chest", "bench", "Bar to the chest, press to lockout. Use a spotter for heavy sets."),
+        c("back-squat", "Back squat", .strength, .reps, [3, 5, 8], "Legs", "backsquat", "Hips below the knees with the bar on your back. Use safeties."),
+        c("muscle-ups", "Muscle-ups", .strength, .reps, [1, 3, 6], "Skill", "muscleup", "From a hang to straight arms above the bar, no kipping bands."),
+        c("toes-to-bar", "Toes to bar", .strength, .reps, [5, 12, 20], "Core", "toes", "Feet touch the bar between your hands, full hang each rep."),
+        c("hspu", "Handstand push-ups", .strength, .reps, [2, 5, 10], "Shoulders", "hspu", "Against a wall, head to the floor and press back up. Build up to it."),
+        // Cardio
+        c("burpees", "Burpees", .cardio, .reps, [10, 20, 40], "Full body", "burpees", "Chest to the floor, jump and clap overhead."),
+        c("battle-ropes", "Battle ropes", .cardio, .sec, [20, 30, 60], "Conditioning", "ropes", "Alternate waves, knees soft, keep the ropes moving."),
+        c("sled-push", "Sled push", .cardio, .sec, [15, 20, 30], "Legs", "sled", "Low hips, arms long, drive through the floor. Time one push."),
+        c("jump-rope", "Jump rope", .cardio, .sec, [30, 60, 120], "Rhythm", "jumprope", "Keep the rope turning. Trips are fine; keep going."),
+        c("mountain-climbers", "Mountain climbers", .cardio, .sec, [20, 40, 60], "Core", "climbers", "Hands under shoulders, knees to chest, fast."),
+        c("box-jumps", "Box jumps", .cardio, .reps, [10, 20, 30], "Power", "boxjumps", "Land soft with full hips at the top. Step down."),
+        c("wall-balls", "Wall balls", .cardio, .reps, [15, 30, 50], "Full body", "wallballs", "Squat below parallel, ball hits the target."),
+        c("thrusters", "Thrusters", .cardio, .reps, [10, 21, 30], "Full body", "thrusters", "Front squat into a press in one move."),
+        c("bike-sprint", "Bike sprint", .cardio, .sec, [15, 30, 60], "Engine", "bike", "All out on any bike. Time from the first pedal."),
+        // Holds
+        c("plank", "Plank", .mobility, .sec, [30, 60, 120], "Core", "plank", "Forearms down, body in one line. Stop when your hips sag."),
+        c("dead-hang", "Dead hang", .mobility, .sec, [30, 60, 120], "Grip", "deadhang", "Hang from a bar, arms straight. Let go when your grip says so."),
+        c("wall-sit", "Wall sit", .mobility, .sec, [30, 60, 120], "Legs", "wallsit", "Back flat on the wall, thighs level with the floor."),
+        c("handstand", "Handstand hold", .mobility, .sec, [10, 30, 60], "Balance", "handstand", "Freestanding or against a wall. Say which."),
+        c("l-sit", "L-sit", .mobility, .sec, [5, 15, 30], "Core", "lsit", "On parallettes or the floor, legs straight and level."),
+        c("hollow-hold", "Hollow hold", .mobility, .sec, [20, 45, 90], "Core", "hollow", "Lower back down, arms and legs off the floor."),
+        c("side-plank", "Side plank", .mobility, .sec, [20, 45, 90], "Obliques", "sideplank", "Hips high, one straight line. Count each side."),
+        c("deep-squat", "Deep squat hold", .mobility, .sec, [30, 60, 120], "Hips", "deepsquat", "Heels down, chest up, sit as low as you can."),
     ]
 
+    static var all: [ChallengeItem] { CustomChallenges.shared.items.map(\.item) + library }
     static func find(_ id: String) -> ChallengeItem? { all.first { $0.id == id } }
     static func forExercise(_ name: String) -> ChallengeItem? { all.first { $0.name.lowercased() == name.lowercased() } }
 
-    static let exercises = ["Battle ropes", "Push-ups", "Pull-ups", "Dead hang", "Plank", "Kettlebell swings", "Sled push"]
+    /// Featured this week: changes every Monday.
+    static var featured: ChallengeItem {
+        let week = Calendar.current.component(.weekOfYear, from: Date())
+        return library[week % library.count]
+    }
+
+    /// Quick picks in Studio's first step.
+    static let exercises = ["Push-ups", "Pull-ups", "Air squats", "Burpees", "Kettlebell swings", "Deadlift", "Bench press",
+                            "Back squat", "Dips", "Battle ropes", "Jump rope", "Plank", "Dead hang", "Wall sit"]
     static func defaultUnit(for exercise: String) -> LookUnit { forExercise(exercise)?.unit ?? .reps }
+}
+
+/// Challenges the person made. Kept on the phone.
+@Observable
+final class CustomChallenges {
+    static let shared = CustomChallenges()
+
+    struct Saved: Codable, Identifiable, Hashable {
+        var id: String
+        var name: String
+        var unit: LookUnit
+        var target: Double
+        var category: String
+        var rules: String
+        var createdAt = Date()
+
+        var item: ChallengeItem {
+            let cat = TrainingCategory(rawValue: category) ?? .strength
+            return ChallengeItem(id: id, name: name, category: cat, unit: unit,
+                                 levels: [max(1, (target * 0.5).rounded()), target, (target * 1.5).rounded()],
+                                 focus: "Your challenge", cover: "custom", rules: rules, isCustom: true)
+        }
+    }
+
+    private(set) var items: [Saved] = []
+    private let key = "rep.customChallenges"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: key), let list = try? JSONDecoder().decode([Saved].self, from: data) { items = list }
+    }
+
+    @discardableResult
+    func add(name: String, unit: LookUnit, target: Double, category: TrainingCategory, rules: String) -> ChallengeItem {
+        let saved = Saved(id: "my-" + UUID().uuidString.prefix(8).lowercased(), name: name, unit: unit, target: target,
+                          category: category.rawValue, rules: rules.isEmpty ? "Your rules. Results are self-reported." : rules)
+        items.insert(saved, at: 0)
+        persist()
+        return saved.item
+    }
+
+    func delete(_ id: String) {
+        items.removeAll { $0.id == id }
+        persist()
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(items) { UserDefaults.standard.set(data, forKey: key) }
+    }
 }
 
 // MARK: - Store additions

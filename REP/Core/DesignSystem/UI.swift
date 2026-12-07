@@ -282,7 +282,7 @@ struct SheetChrome<Content: View>: View {
 // MARK: - Category
 
 enum TrainingCategory: String, CaseIterable {
-    case strength = "Strength", cardio = "Cardio", mobility = "Mobility"
+    case strength = "Strength", cardio = "Cardio", mobility = "Holds"
     var color: Color {
         switch self {
         case .strength: return Theme.strength

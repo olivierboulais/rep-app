@@ -120,14 +120,9 @@ struct HomeScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Search")
-            Menu {
-                if let e = session.email { Text(e) }
-                Button("Log out", role: .destructive) { session.signOut(); app.popToRoot(); app.phase = .intro }
-            } label: {
-                Image(uiImage: BundleMedia.image("avatar-orb1", "png") ?? UIImage())
-                    .resizable().scaledToFill().frame(width: 32, height: 32).clipShape(Circle())
-            }
-            .accessibilityLabel("Account")
+            Button { app.push(.profile) } label: { Avatar(size: 32) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Account")
         }
         .frame(height: 48)
     }

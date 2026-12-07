@@ -7,7 +7,11 @@ struct ChallengesScreen: View {
     @State private var filter = "All"
 
     private var items: [ChallengeItem] {
-        filter == "All" ? ChallengeItem.all : ChallengeItem.all.filter { $0.category.rawValue == filter }
+        switch filter {
+        case "All": return ChallengeItem.all
+        case "Yours": return ChallengeItem.all.filter(\.isCustom)
+        default: return ChallengeItem.all.filter { $0.category.rawValue == filter && !$0.isCustom }
+        }
     }
 
     var body: some View {
@@ -24,10 +28,50 @@ struct ChallengesScreen: View {
                 }
                 .padding(.top, 8)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    TextTabs(items: ["All"] + TrainingCategory.allCases.map(\.rawValue), selection: $filter, size: 20)
+                CreamButton(title: "Create a challenge", systemImage: "plus") { app.push(.newChallenge) }
+                    .padding(.top, 14)
+
+                // This week's pick.
+                let f = ChallengeItem.featured
+                Button { app.push(.challenge(f.id)) } label: {
+                    ZStack(alignment: .bottomLeading) {
+                        FillImage(image: f.coverImage)
+                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("THIS WEEK").font(AppFont.ui(11)).foregroundStyle(Theme.soft)
+                            Text(f.name).font(AppFont.ui(30, .light))
+                            Text(ChallengeItem.levelNames.enumerated().map { "\($1) \(f.text(f.levels[$0]))" }.joined(separator: " · "))
+                                .font(AppFont.ui(13)).foregroundStyle(Theme.soft)
+                        }
+                        .padding(16)
+                    }
+                    .frame(height: 210)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                 }
-                .padding(.top, 10)
+                .buttonStyle(.plain)
+                .padding(.top, 18)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    TextTabs(items: ["All", "Yours"] + TrainingCategory.allCases.map(\.rawValue), selection: $filter, size: 20)
+                }
+                .padding(.top, 24)
+
+                if items.isEmpty {
+                    VStack(spacing: 10) {
+                        Text("No challenges of your own yet").font(AppFont.ui(18, .light))
+                        Text("Make one up: 100 burpees, a 2-minute wall sit, anything.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                        Button("Create a challenge") { app.push(.newChallenge) }.font(AppFont.ui(15)).foregroundStyle(Theme.text).buttonStyle(.plain).padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 40)
+                } else {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
+                        ForEach(items) { c in
+                            Button { app.push(.challenge(c.id)) } label: { ChallengeCard(item: c, width: nil, height: 220) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.top, 18)
+                }
 
                 Button(action: pasteLink) {
                     HStack(spacing: 8) {
@@ -40,15 +84,7 @@ struct ChallengesScreen: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.rule))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 18)
-
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
-                    ForEach(items) { c in
-                        Button { app.push(.challenge(c.id)) } label: { ChallengeCard(item: c, width: nil, height: 230) }
-                            .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 18)
+                .padding(.top, 24)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 120)
@@ -69,12 +105,138 @@ struct ChallengesScreen: View {
     }
 }
 
+// MARK: - Create
+
+struct NewChallengeScreen: View {
+    @Environment(AppModel.self) private var app
+    @Environment(ProjectStore.self) private var store
+    @State private var name = ""
+    @State private var unit: LookUnit = .reps
+    @State private var target: Double = 20
+    @State private var category: TrainingCategory = .strength
+    @State private var rules = ""
+    @FocusState private var focus: Bool
+
+    private let ideas: [(String, LookUnit, Double, TrainingCategory)] = [
+        ("100 burpees", .reps, 100, .cardio), ("Max push-ups", .reps, 30, .strength), ("2-minute wall sit", .sec, 120, .mobility),
+        ("50 air squats", .reps, 50, .strength), ("1-minute dead hang", .sec, 60, .mobility), ("Heaviest deadlift", .lb, 225, .strength),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBar(title: "New challenge") { app.pop() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Name it").font(AppFont.ui(24, .light))
+                        TextField("", text: $name, prompt: Text("e.g. 100 burpees").foregroundStyle(Theme.secondary))
+                            .font(AppFont.ui(22)).focused($focus).submitLabel(.done)
+                            .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
+                            .onChange(of: name) { _, v in if v.count > 40 { name = String(v.prefix(40)) } }
+                        FlowLayout(spacing: 8) {
+                            ForEach(ideas, id: \.0) { idea in
+                                Chip(title: idea.0, selected: name == idea.0, small: true) {
+                                    name = idea.0; unit = idea.1; target = idea.2; category = idea.3
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        label("Measured in")
+                        HStack(spacing: 8) {
+                            Chip(title: "Reps", selected: unit == .reps, small: true) { setUnit(.reps) }
+                            Chip(title: "Time", selected: unit == .sec, small: true) { setUnit(.sec) }
+                            Chip(title: "Weight (lb)", selected: unit == .lb, small: true) { setUnit(.lb) }
+                            Chip(title: "kg", selected: unit == .kg, small: true) { setUnit(.kg) }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        label("Target")
+                        HStack(spacing: 18) {
+                            round("minus") { target = max(1, target - stepSize) }
+                            VStack(spacing: 0) {
+                                Text(unit == .sec ? mmss(target) : LookEvaluator.format(target, unit: unit)).font(AppFont.mono(40, light: true))
+                                Text(unit == .sec ? "min:sec" : unit.short).font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+                            }
+                            .frame(minWidth: 110)
+                            round("plus") { target += stepSize }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        label("Type")
+                        HStack(spacing: 8) {
+                            ForEach(TrainingCategory.allCases, id: \.self) { c in
+                                Chip(title: c.rawValue, selected: category == c, small: true) { category = c }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        label("Rules (optional)")
+                        TextField("", text: $rules, prompt: Text("e.g. Chest to the floor every rep").foregroundStyle(Theme.secondary), axis: .vertical)
+                            .font(AppFont.ui(16)).lineLimit(2...4).focused($focus)
+                            .padding(.vertical, 10).overlay(alignment: .bottom) { Rule() }
+                            .onChange(of: rules) { _, v in if v.count > 140 { rules = String(v.prefix(140)) } }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+
+            CreamButton(title: "Create and film my attempt") { create() }
+                .disabled(trimmed.isEmpty)
+                .opacity(trimmed.isEmpty ? 0.4 : 1)
+                .padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        .bareScreen()
+        .onAppear { focus = true }
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespaces) }
+    private var stepSize: Double { unit == .sec ? 5 : (unit == .reps ? 1 : (unit == .kg ? 2.5 : 5)) }
+
+    private func setUnit(_ u: LookUnit) {
+        guard u != unit else { return }
+        unit = u
+        target = u == .sec ? 60 : (u == .reps ? 20 : (u == .kg ? 60 : 135))
+    }
+
+    private func label(_ t: String) -> some View {
+        Text(t.uppercased()).font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+    }
+
+    private func round(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Theme.text)
+                .frame(width: 48, height: 48).overlay(Circle().stroke(Theme.outline))
+        }
+        .buttonStyle(.plain)
+        .buttonRepeatBehavior(.enabled)
+    }
+
+    private func create() {
+        focus = false
+        let item = CustomChallenges.shared.add(name: trimmed, unit: unit, target: target, category: category,
+                                               rules: rules.trimmingCharacters(in: .whitespacesAndNewlines))
+        var p = Project(name: item.name)
+        p.look = RepLook(style: .quiet)
+        p.result = RepResult(exercise: item.name, value: target, unit: unit, challengeID: item.id)
+        store.save(p)
+        app.replaceTop(with: .attempt(p.id))
+    }
+}
+
 // MARK: - Detail
 
 struct ChallengeDetailScreen: View {
     let challengeID: String
     @Environment(AppModel.self) private var app
     @Environment(ProjectStore.self) private var store
+    @State private var level = 1
+    @State private var confirmDelete = false
 
     var body: some View {
         if let c = ChallengeItem.find(challengeID) {
@@ -87,22 +249,48 @@ struct ChallengeDetailScreen: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 CategoryLabel(category: c.category)
                                 Text(c.name).font(AppFont.ui(40, .light))
-                                Text(c.meta).font(AppFont.ui(15)).foregroundStyle(Theme.soft)
+                                Text(c.focus).font(AppFont.ui(15)).foregroundStyle(Theme.soft)
                             }
                             .padding(18)
                         }
-                        .frame(height: 420)
+                        .frame(height: 400)
 
                         VStack(alignment: .leading, spacing: 22) {
-                            HStack(spacing: 0) {
-                                stat("Target", "\(LookEvaluator.format(c.target, unit: c.unit)) \(c.unit.short)")
-                                stat("Your best", store.bestResult(for: c.id).map { "\(LookEvaluator.format($0, unit: c.unit)) \(c.unit.short)" } ?? "—")
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("PICK YOUR LEVEL").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
+                                HStack(spacing: 8) {
+                                    ForEach(0..<min(3, c.levels.count), id: \.self) { i in
+                                        Button { level = i } label: {
+                                            VStack(spacing: 4) {
+                                                Text(ChallengeItem.levelNames[i]).font(AppFont.ui(13))
+                                                Text(c.unit == .sec ? mmss(c.levels[i]) : LookEvaluator.format(c.levels[i], unit: c.unit))
+                                                    .font(AppFont.mono(22, light: true))
+                                                Text(c.unit.short).font(AppFont.ui(11))
+                                            }
+                                            .foregroundStyle(level == i ? Theme.ink : Theme.text)
+                                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                                            .background(level == i ? Theme.cream : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+                                            .overlay(RoundedRectangle(cornerRadius: 14).stroke(level == i ? Theme.cream : Theme.outline))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                            HStack {
+                                Text("Your best").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
+                                Spacer()
+                                Text(store.bestResult(for: c.id).map { c.text($0) } ?? "Not yet").font(AppFont.mono(17))
                             }
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("HOW IT WORKS").font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
                                 Text(c.rules).font(AppFont.ui(17)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                                Text("Film it, make the video, then challenge a friend to beat it.").font(AppFont.ui(15)).foregroundStyle(Theme.secondary)
                             }
                             Text("Go at your own pace. Stop if anything hurts.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                            if c.isCustom {
+                                Button("Delete this challenge", role: .destructive) { confirmDelete = true }
+                                    .font(AppFont.ui(15)).foregroundStyle(Theme.record).buttonStyle(.plain)
+                            }
                         }
                         .padding(18)
                         .padding(.bottom, 120)
@@ -113,27 +301,22 @@ struct ChallengeDetailScreen: View {
                 HStack { BackArrow { app.pop() }; Spacer() }.padding(.horizontal, 14)
             }
             .safeAreaInset(edge: .bottom) {
-                CreamButton(title: "Take the challenge") { accept(c) }
+                CreamButton(title: "Take it on · \(c.text(c.levels[min(level, c.levels.count - 1)]))") { accept(c) }
                     .padding(.horizontal, 16).padding(.bottom, 8)
             }
             .bareScreen()
+            .confirmationDialog("Delete \(c.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { CustomChallenges.shared.delete(c.id); app.pop() }
+            }
         } else {
-            Text("Challenge not found").bareScreen()
+            VStack { TopBar { app.pop() }; Spacer(); Text("Challenge not found").foregroundStyle(Theme.secondary); Spacer() }.bareScreen()
         }
-    }
-
-    private func stat(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label.uppercased()).font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
-            Text(value).font(AppFont.mono(26, light: true))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func accept(_ c: ChallengeItem) {
         var p = Project(name: c.name)
         p.look = RepLook(style: .quiet)
-        p.result = RepResult(exercise: c.name, value: c.target, unit: c.unit, challengeID: c.id)
+        p.result = RepResult(exercise: c.name, value: c.levels[min(level, c.levels.count - 1)], unit: c.unit, challengeID: c.id)
         store.save(p)
         app.push(.attempt(p.id))
     }

@@ -63,6 +63,9 @@ struct MainShell: View {
                 case .challenge(let id): ChallengeDetailScreen(challengeID: id)
                 case .received: ReceivedScreen()
                 case .attempt(let id): AttemptScreen(projectID: id)
+                case .profile: ProfileScreen()
+                case .settings(let page): SettingsScreen(page: page)
+                case .newChallenge: NewChallengeScreen()
                 }
             }
         }
@@ -137,7 +140,8 @@ struct MainShell: View {
         case .plain:
             let last = UserDefaults.standard.string(forKey: "rep.lastExercise") ?? "Push-ups"
             let unit = ChallengeItem.defaultUnit(for: last)
-            let p = store.newVideo(asset: asset, result: RepResult(exercise: last, value: ChallengeItem.forExercise(last)?.target ?? 10, unit: unit))
+            let p = store.newVideo(asset: asset, look: RepLook(style: UserDefaults.standard.string(forKey: "rep.pref.style") == "ring" ? .ring : .quiet),
+                                   result: RepResult(exercise: last, value: ChallengeItem.forExercise(last)?.target ?? 10, unit: unit))
             app.detectOnOpen.insert(p.id)
             app.push(.studio(p.id))
         }
