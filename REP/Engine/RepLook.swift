@@ -256,6 +256,8 @@ struct LookRenderer {
             let lab = TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false)
             lab.draw(at: CGPoint(x: (d - lab.width) / 2, y: d / 2 + 22 * k), in: ctx)
             bottom = d
+        case .bold, .bar, .tally:
+            break   // drawn by drawExtra below
         case .challenge:
             let numFont = FontBook.named("JetBrainsMono-Light", size: 48 * k)
             let labFont = FontBook.named("JetBrainsMono-Regular", size: 11 * k)
