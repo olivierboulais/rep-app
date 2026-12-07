@@ -155,7 +155,7 @@ struct StudioScreen: View {
     private var numberStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Your number").font(AppFont.ui(24, .light))
+                Text(result.unit == .reps ? "Your set" : "Your number").font(AppFont.ui(24, .light))
                 Spacer()
                 TextTabs(items: ["Reps", "Time", "Weight"], selection: Binding(
                     get: { result.unit == .reps ? "Reps" : (result.unit == .sec ? "Time" : "Weight") },
@@ -164,25 +164,68 @@ struct StudioScreen: View {
 
             countLine
 
-            HStack(spacing: 18) {
-                stepButton("minus") { bump(-1) }
-                Text(result.valueText).font(AppFont.mono(44, light: true)).frame(minWidth: 96)
-                    .contentTransition(.numericText())
-                stepButton("plus") { bump(1) }
-                Spacer()
-                if result.unit == .kg || result.unit == .lb {
-                    unitPicker(selection: Binding(get: { result.unit }, set: { result.unit = $0 }))
-                } else {
-                    Text(result.unit.short).font(AppFont.ui(17)).foregroundStyle(Theme.secondary)
+            if result.unit == .reps {
+                repsEditor
+            } else {
+                HStack(spacing: 18) {
+                    stepButton("minus") { bump(-1) }
+                    Text(result.valueText).font(AppFont.mono(44, light: true)).frame(minWidth: 96)
+                        .contentTransition(.numericText())
+                    stepButton("plus") { bump(1) }
+                    Spacer()
+                    if result.unit == .kg || result.unit == .lb {
+                        unitPicker(selection: Binding(get: { result.unit }, set: { result.unit = $0 }))
+                    } else {
+                        Text(result.unit.short).font(AppFont.ui(17)).foregroundStyle(Theme.secondary)
+                    }
                 }
+                if result.unit == .sec { timingRow }
             }
-
-            if result.unit == .reps { repMarksRow }
-            if result.unit == .reps { weightRow }
-            if result.unit == .sec || result.unit == .reps { timingRow }
 
             CreamButton(title: "Next", height: 52) { goTo(3) }
                 .padding(.top, 2)
+        }
+    }
+
+    /// Reps: the count, the pace and the set time, with two ways to fix
+    /// the count: − / + for one or two, or tap along to recount it all.
+    private var repsEditor: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 14) {
+                stepButton("minus") { removeRep() }
+                VStack(spacing: 0) {
+                    Text(result.valueText).font(AppFont.mono(44, light: true))
+                        .contentTransition(.numericText())
+                    Text("REPS").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+                }
+                .frame(minWidth: 72)
+                stepButton("plus") { addRep() }
+                Spacer()
+                if let s = RepMarks.stats(result) {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        statLine("\(s.perMinute)", "/ MIN")
+                        statLine(mmss(s.setTime), "SET")
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+
+            Button { startTapping() } label: {
+                Label(result.repTimes.isEmpty ? "Tap along to count" : "Recount by tapping along", systemImage: "hand.tap")
+                    .font(AppFont.ui(16)).foregroundStyle(Theme.text)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .overlay(Capsule().stroke(Theme.outline))
+            }
+            .buttonStyle(.plain)
+
+            weightRow
+        }
+    }
+
+    private func statLine(_ value: String, _ label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(value).font(AppFont.mono(17))
+            Text(label).font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
         }
     }
 
@@ -218,7 +261,7 @@ struct StudioScreen: View {
 
     private var foundText: String {
         guard let s = suggestion else { return "" }
-        if s.unit == .reps { return "We counted \(Int(s.value)) reps. Adjust if needed." }
+        if s.unit == .reps { return "We counted \(Int(s.value)). Ticks below mark each rep." }
         if let a = s.activeStart, let b = s.activeEnd {
             let what = MotionAnalyzer.holdShape(for: result.exercise) != nil ? "held" : "of work"
             return "\(Int(s.value)) sec \(what), \(mmss(a)) → \(mmss(b))"
@@ -232,43 +275,30 @@ struct StudioScreen: View {
             .flatMap { abs($0 - playback.currentTime) < 0.35 ? $0 : nil }
     }
 
-    /// Add a missed rep where the video is paused, or remove a wrong one.
-    private var repMarksRow: some View {
-        HStack(spacing: 10) {
-            Button { addMark() } label: {
-                Label("Rep at \(mmss(playback.currentTime))", systemImage: "plus")
-                    .font(AppFont.ui(15)).foregroundStyle(Theme.text)
-                    .padding(.horizontal, 14).frame(height: 38)
-                    .overlay(Capsule().stroke(Theme.outline))
-            }
-            .disabled(markAtPlayhead != nil)
-            .opacity(markAtPlayhead != nil ? 0.4 : 1)
-            if let m = markAtPlayhead {
-                Button { removeMark(m) } label: {
-                    Label("Remove this rep", systemImage: "minus")
-                        .font(AppFont.ui(15)).foregroundStyle(Theme.text)
-                        .padding(.horizontal, 14).frame(height: 38)
-                        .overlay(Capsule().stroke(Theme.outline))
-                }
-            }
-            Spacer()
+    /// + adds one rep in step with the set (where one was most likely
+    /// missed), so the count, the ticks and the pace stay in agreement.
+    private func addRep() {
+        if !result.repTimes.isEmpty && Int(result.value) == result.repTimes.count {
+            result.repTimes = RepMarks.adding(to: result.repTimes, duration: playback.duration)
+            result.value = Double(result.repTimes.count)
+        } else {
+            result.value += 1
         }
-        .buttonStyle(.plain)
-    }
-
-    private func addMark() {
-        playback.pause()
-        let wasCounted = Int(result.value) == result.repTimes.count
-        result.repTimes = (result.repTimes + [playback.currentTime]).sorted()
-        if wasCounted || result.value < Double(result.repTimes.count) { result.value = Double(result.repTimes.count) }
         result.confirmed = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    private func removeMark(_ m: Double) {
-        let wasCounted = Int(result.value) == result.repTimes.count
-        result.repTimes.removeAll { $0 == m }
-        if wasCounted { result.value = Double(result.repTimes.count) }
+    /// − removes the rep under the playhead if you've stopped on one,
+    /// otherwise the last one (usually a stray at the end of the clip).
+    private func removeRep() {
+        guard result.value > 0 else { return }
+        if !result.repTimes.isEmpty && Int(result.value) == result.repTimes.count {
+            let m = markAtPlayhead ?? result.repTimes.last!
+            result.repTimes.removeAll { $0 == m }
+            result.value = Double(result.repTimes.count)
+        } else {
+            result.value -= 1
+        }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
@@ -301,32 +331,15 @@ struct StudioScreen: View {
                     playback.pause()
                     result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5)
                 }
-                if result.unit == .sec {
-                    timeButton("Ends", result.activeEnd ?? playback.duration) {
-                        playback.pause()
-                        result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
-                    }
-                } else {
-                    Button { startTapping() } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TAP ALONG").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
-                            Text(result.repTimes.isEmpty ? "Mark reps" : "\(result.repTimes.count) marked").font(AppFont.ui(17))
-                            Text("Tap once per rep").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule))
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Theme.text)
+                timeButton("Ends", result.activeEnd ?? playback.duration) {
+                    playback.pause()
+                    result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
                 }
             }
-            if result.unit == .sec {
-                HStack(spacing: 8) {
-                    Text("Clock").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                    Chip(title: "Counts up", selected: result.countUp == true, small: true) { result.countUp = true }
-                    Chip(title: "Counts down", selected: result.countUp != true, small: true) { result.countUp = nil }
-                }
+            HStack(spacing: 8) {
+                Text("Clock").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                Chip(title: "Counts up", selected: result.countUp == true, small: true) { result.countUp = true }
+                Chip(title: "Counts down", selected: result.countUp != true, small: true) { result.countUp = nil }
             }
             Text("Scrub the video to where your set starts, then tap Counter starts.")
                 .font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
@@ -723,17 +736,7 @@ struct PreviewScreen: View {
             }
             .padding(.horizontal, 16).padding(.top, 14)
 
-            HStack {
-                Text(result.exercise).font(AppFont.ui(15)).foregroundStyle(Theme.soft)
-                Spacer()
-                Button { result.value = max(0, result.value - result.unit.step); result.repTimes = [] } label: { Image(systemName: "minus") }
-                Text(result.summary).font(AppFont.mono(17)).frame(minWidth: 80)
-                Button { result.value += result.unit.step; result.repTimes = [] } label: { Image(systemName: "plus") }
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 16).padding(.top, 12)
-
+            // The number is set in Studio step 2; Edit goes back there.
             CreamButton(title: "Make video →") {
                 playback.pause()
                 save()

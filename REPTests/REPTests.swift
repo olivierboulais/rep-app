@@ -72,6 +72,30 @@ final class WidgetEvaluatorTests: XCTestCase {
     }
 }
 
+final class RepMarksTests: XCTestCase {
+    func testAddingFillsAMissedRepInTheMiddle() {
+        XCTAssertEqual(RepMarks.adding(to: [2, 4, 8, 10], duration: 11), [2, 4, 6, 8, 10])
+    }
+
+    func testAddingGoesWhereTheClipHasRoom() {
+        // Room after the last rep.
+        XCTAssertEqual(RepMarks.adding(to: [2, 4, 6], duration: 12), [2, 4, 6, 8])
+        // No room after, room before.
+        XCTAssertEqual(RepMarks.adding(to: [6, 8, 10], duration: 10.5), [4, 6, 8, 10])
+    }
+
+    func testStatsGivePaceAndSetTime() {
+        let r = RepResult(exercise: "Rowing", value: 5, unit: .reps, repTimes: [2.5, 5, 7.5, 10, 12.5])
+        let s = RepMarks.stats(r)
+        XCTAssertEqual(s?.perMinute, 24)
+        XCTAssertEqual(s?.setTime ?? 0, 12.5, accuracy: 0.001)
+    }
+
+    func testNoStatsWhenTheCountDisagreesWithTheTicks() {
+        XCTAssertNil(RepMarks.stats(RepResult(exercise: "Rowing", value: 9, unit: .reps, repTimes: [1, 2, 3])))
+    }
+}
+
 final class CanvasGeometryTests: XCTestCase {
 
     func testNormalizedRoundTrip() {

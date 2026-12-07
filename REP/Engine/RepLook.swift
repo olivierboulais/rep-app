@@ -156,6 +156,48 @@ struct LookTemplate: Codable, Hashable, Identifiable {
     var createdAt = Date()
 }
 
+// MARK: - Rep marks
+
+/// Keeps a set's rep ticks, count and pace in agreement when the person
+/// corrects the count by one.
+enum RepMarks {
+    /// Typical time between reps.
+    static func typicalGap(_ t: [Double]) -> Double? {
+        let gaps = zip(t.dropFirst(), t).map { $0 - $1 }.filter { $0 > 0 }.sorted()
+        return gaps.isEmpty ? nil : gaps[gaps.count / 2]
+    }
+
+    /// Adds one rep where one was most likely missed: in a gap about two
+    /// reps long, else one rep before the first or after the last,
+    /// whichever side of the clip has room, else in the widest gap.
+    static func adding(to marks: [Double], duration: Double) -> [Double] {
+        let t = marks.sorted()
+        guard let first = t.first, let last = t.last else { return [duration / 2] }
+        let g = typicalGap(t) ?? min(2, max(0.5, duration / 4))
+        let gaps = zip(t.dropFirst(), t).map { ($1, $0 - $1) }   // (start, length)
+        let widest = gaps.max { $0.1 < $1.1 }
+        if let w = widest, w.1 > 1.5 * g { return (t + [w.0 + w.1 / 2]).sorted() }
+        // A rep before the first needs room for the rep itself, so a full gap before it.
+        let roomBefore = first - g, roomAfter = duration - last
+        if roomAfter >= g || roomBefore >= g {
+            return roomAfter >= roomBefore ? t + [min(last + g, duration)] : [first - g] + t
+        }
+        if let w = widest { return (t + [w.0 + w.1 / 2]).sorted() }
+        return (t + [(last + duration) / 2]).sorted()
+    }
+
+    /// Pace (reps a minute) and set time, once there are two ticks that
+    /// match the count.
+    static func stats(_ r: RepResult) -> (perMinute: Int, setTime: Double)? {
+        let t = r.repTimes.sorted()
+        guard r.unit == .reps, t.count >= 2, Int(r.value) == t.count,
+              let first = t.first, let last = t.last, last > first else { return nil }
+        let gap = (last - first) / Double(t.count - 1)
+        // The first rep starts about one rep before its tick.
+        return (Int((60 / gap).rounded()), last - first + gap)
+    }
+}
+
 // MARK: - Evaluation
 
 /// Pure functions from (result, time) to what the graphic shows. Shared by
