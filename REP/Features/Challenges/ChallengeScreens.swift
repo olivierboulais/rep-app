@@ -34,7 +34,7 @@ struct ChallengesScreen: View {
                 Button { app.push(.challenge(f.id)) } label: {
                     ZStack(alignment: .bottomLeading) {
                         FillImage(image: f.coverImage)
-                        LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                        LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("THIS WEEK").font(AppFont.ui(11)).foregroundStyle(Theme.soft)
                             Text(f.name).font(AppFont.ui(30, .light))

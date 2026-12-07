@@ -195,7 +195,7 @@ struct ChallengeCard: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             FillImage(image: item.coverImage)
-            LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 4) {
                 CategoryLabel(category: item.category)
                 Text(item.name).font(AppFont.ui(19)).foregroundStyle(Theme.text)

@@ -192,6 +192,7 @@ struct ChallengeItem: Identifiable, Hashable {
         c("box-jumps", "Box jumps", .cardio, .reps, [10, 20, 30], "Power", "boxjumps", "Land soft with full hips at the top. Step down."),
         c("wall-balls", "Wall balls", .cardio, .reps, [15, 30, 50], "Full body", "wallballs", "Squat below parallel, ball hits the target."),
         c("thrusters", "Thrusters", .cardio, .reps, [10, 21, 30], "Full body", "thrusters", "Front squat into a press in one move."),
+        c("rowing", "Rowing", .cardio, .sec, [60, 120, 300], "Engine", "rowing", "Any rower, steady strokes. Time from the first pull; film from the side or the front."),
         c("bike-sprint", "Bike sprint", .cardio, .sec, [15, 30, 60], "Engine", "bike", "All out on any bike. Time from the first pedal."),
         // Holds
         c("plank", "Plank", .mobility, .sec, [30, 60, 120], "Core", "plank", "Forearms down, body in one line. Stop when your hips sag."),
