@@ -45,6 +45,16 @@ enum ScreenshotSetup {
         case "intro": app.phase = .intro
         case "home-first":
             store.clearAll(); signIn()
+        case "make", "make-library":
+            // Runs the whole Make video path on a fresh clip, as a person would.
+            signIn()
+            guard let a = try? await store.copyBundledClip("sample-ropes") else { return }
+            let p = store.newVideo(asset: a, result: RepResult(exercise: "Battle ropes", value: 30, unit: .sec))
+            app.push(.studio(p.id))
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            app.push(.preview(p.id))
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            app.push(.making(p.id))
         case "home", "studio", "preview", "ready", "watch", "templates", "drafts", "search":
             signIn()
             if store.published.isEmpty { await DemoLibrary.make(store: store) }
