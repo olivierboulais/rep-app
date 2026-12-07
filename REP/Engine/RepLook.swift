@@ -134,7 +134,8 @@ enum LookEvaluator {
             if let end = r.activeEnd, t >= end { return 0 }
             return max(0, (r.value - (t - start)).rounded(.up))
         case .reps:
-            if r.repTimes.isEmpty { return r.value }
+            // A typed total shows from the moment the counter starts; 0 before.
+            if r.repTimes.isEmpty { return t < (r.activeStart ?? 0) ? 0 : r.value }
             return Double(r.repTimes.filter { $0 <= t }.count)
         case .kg, .lb:
             return r.value

@@ -61,6 +61,8 @@ struct StudioScreen: View {
     @State private var snapped = false
     @State private var customExercise = ""
     @FocusState private var typing: Bool
+    @State private var tapping = false
+    @State private var marks: [Double] = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -79,7 +81,16 @@ struct StudioScreen: View {
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .contentShape(Rectangle())
-                .onTapGesture { typing = false; playback.togglePlay() }
+                .onTapGesture { typing = false; if !tapping { playback.togglePlay() } }
+                .simultaneousGesture(
+                    MagnificationGesture()
+                        .onChanged { m in
+                            guard step == 3 else { return }
+                            if scaleStart == nil { scaleStart = look.scale }
+                            look.scale = Swift.min(Swift.max((scaleStart ?? 1) * Double(m), 0.5), 2.4)
+                        }
+                        .onEnded { _ in scaleStart = nil }
+                )
                 .overlay {
                     if !playback.isPlaying {
                         Image(systemName: "play.fill").font(.system(size: 24)).foregroundStyle(.white.opacity(0.85))
@@ -107,6 +118,10 @@ struct StudioScreen: View {
     // MARK: Panels
 
     @ViewBuilder private var panel: some View {
+        if tapping { tapAlongPanel } else { stepPanel }
+    }
+
+    @ViewBuilder private var stepPanel: some View {
         switch step {
         case 1: exerciseStep
         case 2: numberStep
@@ -163,7 +178,7 @@ struct StudioScreen: View {
             }
 
             if result.unit == .reps { weightRow }
-            if result.unit == .sec { timingRow }
+            if result.unit == .sec || result.unit == .reps { timingRow }
 
             CreamButton(title: "Next", height: 52) { goTo(3) }
                 .padding(.top, 2)
@@ -230,10 +245,79 @@ struct StudioScreen: View {
     }
 
     private var timingRow: some View {
-        HStack(spacing: 10) {
-            timeButton("Starts", result.activeStart ?? 0) { result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5) }
-            timeButton("Ends", result.activeEnd ?? playback.duration) { result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                timeButton("Counter starts", result.activeStart ?? 0) {
+                    playback.pause()
+                    result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5)
+                }
+                if result.unit == .sec {
+                    timeButton("Ends", result.activeEnd ?? playback.duration) {
+                        playback.pause()
+                        result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
+                    }
+                } else {
+                    Button { startTapping() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TAP ALONG").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+                            Text(result.repTimes.isEmpty ? "Mark reps" : "\(result.repTimes.count) marked").font(AppFont.ui(17))
+                            Text("Tap once per rep").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.rule))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.text)
+                }
+            }
+            Text("Scrub the video to where your set starts, then tap Counter starts.")
+                .font(AppFont.ui(12)).foregroundStyle(Theme.secondary)
         }
+    }
+
+    // MARK: Tap along
+
+    private func startTapping() {
+        typing = false
+        marks = []
+        playback.seek(to: max(0, (result.activeStart ?? 0) - 0.5))
+        tapping = true
+        if !playback.isPlaying { playback.togglePlay() }
+    }
+
+    private var tapAlongPanel: some View {
+        VStack(spacing: 14) {
+            Text("Tap each time you finish a rep").font(AppFont.ui(17)).foregroundStyle(Theme.soft)
+            Button {
+                marks.append(playback.currentTime)
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            } label: {
+                VStack(spacing: 2) {
+                    Text("\(marks.count)").font(AppFont.mono(48, light: true)).contentTransition(.numericText())
+                    Text("REPS").font(AppFont.ui(12))
+                }
+                .foregroundStyle(Theme.ink)
+                .frame(width: 150, height: 150)
+                .background(Theme.cream, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rep. \(marks.count) so far")
+            HStack(spacing: 10) {
+                OutlineButton(title: "Cancel", height: 48) { tapping = false; playback.pause() }
+                CreamButton(title: "Done", height: 48) {
+                    playback.pause()
+                    if !marks.isEmpty {
+                        result.repTimes = marks.sorted()
+                        result.value = Double(marks.count)
+                        result.confirmed = true
+                        detect = .idle
+                    }
+                    tapping = false
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// Shows a time; tapping it sets it to where the video is paused.
@@ -255,7 +339,14 @@ struct StudioScreen: View {
     private var lookStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Make it yours").font(AppFont.ui(24, .light))
-            Text("Drag the number on the video. Pinch to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+            Text("Drag the number on the video. Pinch or use the slider to resize.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+            HStack(spacing: 12) {
+                Image(systemName: "textformat.size.smaller").foregroundStyle(Theme.secondary)
+                Slider(value: $look.scale, in: 0.5...2.4)
+                Image(systemName: "textformat.size.larger").foregroundStyle(Theme.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Size")
             HStack(spacing: 8) {
                 ForEach(result.senderValue != nil ? LookStyle.allCases : [.quiet, .ring]) { s in
                     Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
@@ -349,14 +440,6 @@ struct StudioScreen: View {
                         if snapped { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
                         snapped = false
                     }
-            )
-            .simultaneousGesture(
-                MagnificationGesture()
-                    .onChanged { m in
-                        if scaleStart == nil { scaleStart = look.scale }
-                        look.scale = Swift.min(Swift.max((scaleStart ?? 1) * Double(m), 0.5), 2.4)
-                    }
-                    .onEnded { _ in scaleStart = nil }
             )
             .accessibilityLabel("Graphic. Drag to move, pinch to resize.")
     }
