@@ -78,6 +78,9 @@ struct HomeScreen: View {
                     .padding(.horizontal, 12).padding(.top, 16)
                 }
 
+                CreamButton(title: "Create video", systemImage: "plus") { app.startNewVideo() }
+                    .padding(.horizontal, 12).padding(.top, 12)
+
                 HStack(spacing: 10) {
                     tile("Drafts", count: store.unpublished.count, icon: "square.stack") { app.push(.drafts) }
                     tile("Templates", count: nil, icon: "square.on.square.dashed") { app.push(.templates) }
