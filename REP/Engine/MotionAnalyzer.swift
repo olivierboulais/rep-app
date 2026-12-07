@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreGraphics
 import Vision
+import Accelerate
 
 /// What detection found in a clip. Only ever shown as a suggestion: the
 /// person confirms or edits it before it reaches the graphic.
@@ -72,21 +73,34 @@ enum MotionAnalyzer {
         generator.requestedTimeToleranceBefore = tol
         generator.requestedTimeToleranceAfter = tol
 
+        let kind = kind(for: exercise, unit: unit)
         var poses = [Pose?](repeating: nil, count: times.count)
+        var thumbs = [[Float]?](repeating: nil, count: times.count)
         let cmTimes = times.map { CMTime(seconds: $0, preferredTimescale: 600) }
         for await result in generator.images(for: cmTimes) {
             if Task.isCancelled { return nil }
             let i = Int((result.requestedTime.seconds / step).rounded())
             if i >= 0, i < poses.count, let image = try? result.image {
                 poses[i] = detectPose(in: image)
+                if case .reps = kind { thumbs[i] = grey(image) }
             }
+        }
+
+        if case .reps = kind {
+            let pose = poses.compactMap({ $0 }).count >= max(5, poses.count / 3)
+                ? bestRepsCandidate(poses: poses, times: times, prefer: preferred(for: exercise)) : nil
+            let pixel = pixelRepsCandidate(thumbs: thumbs, times: times)
+            // Whichever repeats more clearly wins; body pose gets a small edge.
+            let pick = [pose.map { ($0.reps, $0.score * 1.1) }, pixel.map { ($0.reps, $0.score) }]
+                .compactMap { $0 }.max { $0.1 < $1.1 }
+            guard let pick, pick.1 > 0.15, !pick.0.isEmpty else { return nil }
+            return MotionSuggestion(unit: .reps, value: Double(pick.0.count), repTimes: pick.0)
         }
         guard poses.compactMap({ $0 }).count >= max(5, poses.count / 3) else { return nil }
 
-        switch kind(for: exercise, unit: unit) {
+        switch kind {
         case .reps:
-            guard let reps = bestReps(poses: poses, times: times, prefer: preferred(for: exercise)), !reps.isEmpty else { return nil }
-            return MotionSuggestion(unit: .reps, value: Double(reps.count), repTimes: reps)
+            return nil
         case .dynamicHold:
             let energy = motionEnergy(poses)
             guard let w = activeWindow(energy.map { $0 > energyThreshold(energy) }, times: times, step: step) else { return nil }
@@ -193,8 +207,13 @@ enum MotionAnalyzer {
         let score: Double
     }
 
-    /// Tries every signal and keeps the clearest, most regular one.
     static func bestReps(poses: [Pose?], times: [Double], prefer: Set<Signal>) -> [Double]? {
+        guard let c = bestRepsCandidate(poses: poses, times: times, prefer: prefer), c.score > 0.15 else { return nil }
+        return c.reps
+    }
+
+    /// Tries every signal and keeps the clearest, most regular one.
+    static func bestRepsCandidate(poses: [Pose?], times: [Double], prefer: Set<Signal>) -> (reps: [Double], score: Double)? {
         let torsos = poses.compactMap { $0?.torso }.sorted()
         guard !torsos.isEmpty else { return nil }
         let torso = torsos[torsos.count / 2]
@@ -213,8 +232,69 @@ enum MotionAnalyzer {
             if prefer.contains(s) { score *= 1.25 }
             candidates.append(Candidate(signal: s, reps: reps, score: score))
         }
-        guard let best = candidates.max(by: { $0.score < $1.score }), best.score > 0.15 else { return nil }
-        return best.reps
+        guard let best = candidates.max(by: { $0.score < $1.score }) else { return nil }
+        return (best.reps, best.score)
+    }
+
+    // MARK: Whole-picture motion
+
+    /// 36×64 greyscale copy of a frame, for whole-picture motion.
+    static func grey(_ image: CGImage) -> [Float]? {
+        let w = 36, h = 64
+        var bytes = [UInt8](repeating: 0, count: w * h)
+        let ok = bytes.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.interpolationQuality = .low
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return ok ? bytes.map { Float($0) / 255 } : nil
+    }
+
+    /// Finds the main repeating change in the picture (its first principal
+    /// components over time). Works when no body is detected: odd angles,
+    /// people close to the floor, partial framing.
+    static func pixelRepsCandidate(thumbs: [[Float]?], times: [Double]) -> (reps: [Double], score: Double)? {
+        guard let d = thumbs.compactMap({ $0 }).first?.count, d > 0 else { return nil }
+        let n = thumbs.count
+        guard n > 20, thumbs.compactMap({ $0 }).count > n * 2 / 3 else { return nil }
+        // Fill missing frames with the previous one, then centre each pixel.
+        var rows: [[Float]] = []
+        var last = thumbs.compactMap { $0 }.first!
+        for t in thumbs { if let t { last = t }; rows.append(last) }
+        var mean = [Float](repeating: 0, count: d)
+        for r in rows { vDSP_vadd(mean, 1, r, 1, &mean, 1, vDSP_Length(d)) }
+        var inv = 1 / Float(n)
+        vDSP_vsmul(mean, 1, &inv, &mean, 1, vDSP_Length(d))
+        var x = [Float](); x.reserveCapacity(n * d)
+        for r in rows { var c = [Float](repeating: 0, count: d); vDSP_vsub(mean, 1, r, 1, &c, 1, vDSP_Length(d)); x += c }
+
+        // Gram matrix G = X Xᵀ (n×n), then its top eigenvectors by power iteration.
+        var g = [Float](repeating: 0, count: n * n)
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, Int32(n), Int32(n), Int32(d), 1, x, Int32(d), x, Int32(d), 0, &g, Int32(n))
+        let dt = times[1] - times[0]
+        var best: (reps: [Double], score: Double)? = nil
+        var found: [[Float]] = []
+        for _ in 0..<2 {
+            var v = (0..<n).map { _ in Float.random(in: -1...1) }
+            for _ in 0..<60 {
+                var w = [Float](repeating: 0, count: n)
+                cblas_sgemv(CblasRowMajor, CblasNoTrans, Int32(n), Int32(n), 1, g, Int32(n), v, 1, 0, &w, 1)
+                // Deflate the components already found.
+                for f in found { var dot: Float = 0; vDSP_dotpr(w, 1, f, 1, &dot, vDSP_Length(n)); var m = -dot; vDSP_vsma(f, 1, &m, w, 1, &w, 1, vDSP_Length(n)) }
+                var norm: Float = 0; vDSP_svesq(w, 1, &norm, vDSP_Length(n)); norm = sqrt(norm)
+                guard norm > 0 else { break }
+                var s = 1 / norm; vDSP_vsmul(w, 1, &s, &v, 1, vDSP_Length(n))
+            }
+            found.append(v)
+            let series = v.map { Double($0) }
+            let reps = countReps(series, times: times, minAmplitude: 0)
+            guard !reps.isEmpty else { continue }
+            let score = periodicity(movingAverage(series, window: max(3, Int(0.25 / dt))), dt: dt) * regularity(reps)
+            if score > (best?.score ?? 0) { best = (reps, score) }
+        }
+        return best
     }
 
     /// Peak autocorrelation for rep-like periods (0.6–6 s). 1 is a perfect repeat.

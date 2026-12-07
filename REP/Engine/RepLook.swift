@@ -6,16 +6,22 @@ import CoreText
 
 /// The three graphic styles (design canvas F13).
 enum LookStyle: String, Codable, CaseIterable, Identifiable {
-    case quiet, ring, challenge
+    case quiet, ring, bold, bar, tally, challenge
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .quiet: return "Quiet"
         case .ring: return "Ring"
+        case .bold: return "Bold"
+        case .bar: return "Bar"
+        case .tally: return "Tally"
         case .challenge: return "Challenge"
         }
     }
+    /// Styles for any video; Challenge needs someone else's result.
+    static let everyday: [LookStyle] = [.quiet, .ring, .bold, .bar, .tally]
+    static func available(forChallenge: Bool) -> [LookStyle] { forChallenge ? everyday + [.challenge] : everyday }
 }
 
 /// What the number measures.
@@ -136,7 +142,12 @@ enum LookEvaluator {
         case .reps:
             // A typed total shows from the moment the counter starts; 0 before.
             if r.repTimes.isEmpty { return t < (r.activeStart ?? 0) ? 0 : r.value }
-            return Double(r.repTimes.filter { $0 <= t }.count)
+            let n = r.repTimes.filter { $0 <= t }.count
+            // The person's total wins: fewer reps stop early; extra reps
+            // (the count missed some) land at the last mark.
+            if Double(n) >= r.value { return r.value }
+            if n == r.repTimes.count { return r.value }
+            return Double(n)
         case .kg, .lb:
             return r.value
         }
@@ -172,6 +183,9 @@ enum LookEvaluator {
         case .quiet: return CGSize(width: 110, height: 98 + tagH)
         case .ring: return CGSize(width: 96, height: 96 + tagH)
         case .challenge: return CGSize(width: 180, height: 80 + tagH)
+        case .bold: return CGSize(width: 150, height: 128 + tagH)
+        case .bar: return CGSize(width: 240, height: 70 + tagH)
+        case .tally: return CGSize(width: 160, height: 104 + tagH)
         }
     }
 }
@@ -261,6 +275,10 @@ struct LookRenderer {
             bottom = labBase
         }
 
+        if look.style == .bold || look.style == .bar || look.style == .tally {
+            bottom = drawExtra(look.style, r, value: value, at: t, color: color, k: k, in: ctx)
+        }
+
         if let tag {
             let font = FontBook.named("JetBrainsMono-Regular", size: 11 * k)
             let run = TextRun(tag, font: font, color: color.copy(alpha: 0.85) ?? color, tabularNumbers: false)
@@ -269,6 +287,58 @@ struct LookRenderer {
         }
 
         ctx.restoreGState()
+    }
+
+    /// Bold, Bar and Tally. Returns the bottom edge, for the label under it.
+    private func drawExtra(_ style: LookStyle, _ r: RepResult, value: String, at t: Double, color: CGColor, k: CGFloat, in ctx: CGContext) -> CGFloat {
+        let dim = color.copy(alpha: 0.25) ?? color
+        let labFont = FontBook.named("JetBrainsMono-Regular", size: 11 * k)
+        switch style {
+        case .bold:
+            // Poster numerals: tall condensed figures, label underneath.
+            let numFont = FontBook.named("BebasNeue-Regular", size: 132 * k)
+            let cap = TextRun.capHeight(numFont)
+            TextRun(value, font: numFont, color: color).draw(at: CGPoint(x: -3 * k, y: cap), in: ctx)
+            let labBase = cap + 14 * k + TextRun.capHeight(labFont)
+            TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false).draw(at: CGPoint(x: 0, y: labBase), in: ctx)
+            return labBase
+        case .bar:
+            // Broadcast lower third: number, unit, and a progress line.
+            let width = 240 * k
+            let numFont = FontBook.named("InterTight-Medium", size: 46 * k)
+            let cap = TextRun.capHeight(numFont)
+            let num = TextRun(value, font: numFont, color: color)
+            num.draw(at: CGPoint(x: -2 * k, y: cap), in: ctx)
+            TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false)
+                .draw(at: CGPoint(x: num.width + 10 * k, y: cap), in: ctx)
+            let barY = cap + 16 * k
+            ctx.setFillColor(dim)
+            ctx.fill(CGRect(x: 0, y: barY, width: width, height: 3 * k))
+            ctx.setFillColor(color)
+            ctx.fill(CGRect(x: 0, y: barY, width: width * CGFloat(LookEvaluator.progress(r, at: t)), height: 3 * k))
+            return barY + 3 * k + 4 * k
+        default:
+            // Tally: one tick per rep (or segments of the time left).
+            let numFont = FontBook.named("JetBrainsMono-Light", size: 40 * k)
+            let cap = TextRun.capHeight(numFont)
+            let num = TextRun(value, font: numFont, color: color)
+            num.draw(at: CGPoint(x: -1 * k, y: cap), in: ctx)
+            TextRun(r.graphicLabel, font: labFont, color: color, tabularNumbers: false)
+                .draw(at: CGPoint(x: num.width + 8 * k, y: cap), in: ctx)
+            let total = r.unit == .reps ? max(1, min(40, Int(r.value.rounded()))) : 20
+            let done = r.unit == .reps
+                ? min(total, Int((Double(value) ?? 0).rounded()))
+                : Int((LookEvaluator.progress(r, at: t) * Double(total)).rounded())
+            let perRow = 20, tickW = 3 * k, gap = 4.5 * k, tickH = 16 * k
+            var y = cap + 14 * k
+            for i in 0..<total {
+                let col = i % perRow
+                if i > 0 && col == 0 { y += tickH + 6 * k }
+                ctx.setFillColor(i < done ? color : dim)
+                ctx.fill(CGRect(x: CGFloat(col) * (tickW + gap), y: y, width: tickW, height: tickH))
+            }
+            return y + tickH
+        }
     }
 
     /// Small REP wordmark, bottom right, on free exports.

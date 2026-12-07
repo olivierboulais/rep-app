@@ -80,4 +80,24 @@ final class RepLookTests: XCTestCase {
         XCTAssertEqual(w!.0, 2, accuracy: 0.11)
         XCTAssertEqual(w!.1, 8, accuracy: 0.11)
     }
+
+    func testWholePictureCountsAMovingShape() {
+        // A bright band moving up and down on a 2-second cycle, 15 frames a second.
+        let times = (0..<165).map { Double($0) / 15 }
+        let thumbs: [[Float]?] = times.map { t in
+            let centre = 32 + 20 * cos(Double.pi * t)
+            return (0..<(36 * 64)).map { i in abs(Double(i / 36) - centre) < 5 ? 1 : 0 }
+        }
+        let c = MotionAnalyzer.pixelRepsCandidate(thumbs: thumbs, times: times)
+        XCTAssertEqual(c?.reps.count, 5)
+    }
+
+    func testAdjustedTotalKeepsCountingUp() {
+        var r = RepResult(exercise: "Push-ups", value: 20, unit: .reps, repTimes: [1, 2, 3])
+        XCTAssertEqual(LookEvaluator.value(r, at: 0.5), 0)
+        XCTAssertEqual(LookEvaluator.value(r, at: 2.5), 2)
+        XCTAssertEqual(LookEvaluator.value(r, at: 3.5), 20)   // extra reps land at the last mark
+        r.value = 2
+        XCTAssertEqual(LookEvaluator.value(r, at: 3.5), 2)    // fewer reps stop early
+    }
 }

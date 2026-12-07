@@ -347,11 +347,15 @@ struct StudioScreen: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Size")
-            HStack(spacing: 8) {
-                ForEach(result.senderValue != nil ? LookStyle.allCases : [.quiet, .ring]) { s in
-                    Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(LookStyle.available(forChallenge: result.senderValue != nil)) { s in
+                        Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+                    }
                 }
-                Spacer()
+            }
+            HStack(spacing: 12) {
+                Text("Colour").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 ForEach(RepLook.palette, id: \.name) { item in
                     Button { look.color = item.color } label: {
                         Circle().fill(Color(item.color)).frame(width: 24, height: 24)
@@ -472,8 +476,7 @@ struct StudioScreen: View {
     private func bump(_ dir: Double) {
         let stepSize = result.unit == .kg ? 2.5 : (result.unit == .lb ? 5 : 1)
         result.value = max(0, result.value + dir * stepSize)
-        // A typed number replaces the counted rep marks.
-        if result.unit == .reps, Int(result.value) != result.repTimes.count { result.repTimes = [] }
+        // Rep marks stay: the graphic still counts up and ends on this number.
     }
 
     private func goTo(_ s: Int) {
@@ -526,6 +529,8 @@ struct StudioScreen: View {
             detect = .found
         } else {
             detect = .none
+            // Don't leave a made-up number on the video.
+            if result.unit == .reps && !result.confirmed { result.value = 0; result.repTimes = [] }
         }
     }
 
@@ -634,10 +639,13 @@ struct PreviewScreen: View {
                 .onTapGesture { playback.togglePlay() }
 
             HStack(spacing: 8) {
-                ForEach(result.senderValue != nil ? LookStyle.allCases : [.quiet, .ring]) { s in
-                    Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(LookStyle.available(forChallenge: result.senderValue != nil)) { s in
+                            Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+                        }
+                    }
                 }
-                Spacer()
                 Button { muted.toggle(); playback.player.isMuted = muted } label: {
                     Image(systemName: muted ? "speaker.slash" : "speaker.wave.2")
                         .font(.system(size: 17, weight: .light)).foregroundStyle(Theme.text)
