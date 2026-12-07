@@ -114,6 +114,19 @@ final class RepLookTests: XCTestCase {
         XCTAssertEqual(Rhythm.count(signals: [x], times: times)?.count, 6)
     }
 
+    /// Fast reps that slow right down as the person tires: 12 at 1.2 s, then 4 at 3.6 s.
+    /// One tempo for the whole clip used to merge the fast ones (8 counted).
+    func testRhythmFollowsATempoThatSlowsDown() {
+        let times = stride(from: 0.0, to: 30.0, by: 1.0 / 15).map { $0 }
+        var gen = SeededGenerator(seed: 4)
+        let h: [Double?] = times.map { t in
+            let phase = t < 1 ? 0 : (t < 15.4 ? (t - 1) / 1.2 : 12 + (t - 15.4) / 3.6)
+            return 0.5 + 0.5 * cos(2 * .pi * phase) + Double.random(in: -0.03...0.03, using: &gen)
+        }
+        let n = Rhythm.count(signals: [h], heights: [0], times: times)?.count ?? 0
+        XCTAssertTrue((12...17).contains(n), "counted \(n) of 16")
+    }
+
     func testRhythmFindsNothingInStillness() {
         let times = stride(from: 0.0, to: 10.0, by: 1.0 / 15).map { $0 }
         var gen = SeededGenerator(seed: 9)

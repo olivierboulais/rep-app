@@ -29,7 +29,14 @@ enum Rhythm {
             prepared.append((x, p, s, index))
         }
         guard let lead = prepared.max(by: { $0.strength < $1.strength }), lead.strength >= 0.25 else { return nil }
-        let p0 = lead.period
+        // The tempo most signals agree on, not just the single clearest one:
+        // one signal (often the whole picture) can repeat twice per rep.
+        var p0 = lead.period, bestVote = 0.0
+        for a in prepared where a.strength > 0.3 {
+            let vote = prepared.filter { abs($0.period - a.period) / a.period < 0.2 && $0.strength > 0.3 }
+                .reduce(0) { $0 + $1.strength }
+            if vote > bestVote + 1e-9 { bestVote = vote; p0 = a.period }
+        }
 
         // Merge the signals that agree on the tempo, weighted by how clearly they repeat.
         let agree = prepared.filter { abs($0.period - p0) / p0 < 0.2 && $0.strength > 0.3 }
@@ -63,20 +70,68 @@ enum Rhythm {
             if abs(c) > 0.4 { peakHigh = c > 0; break }
         }
 
-        let reps = cycles(fused, times: times, period: p0, startHigh: startHigh, peakHigh: peakHigh)
-        return fillGaps(reps, period: p0)
+        let local = localPeriods(fused, dt: dt, period: p0)
+        let reps = fillGaps(cycles(fused, times: times, period: p0, startHigh: startHigh, peakHigh: peakHigh, local: local),
+                            period: p0, local: local, dt: dt)
+        return inTheSet(reps, fused, dt: dt, period: p0, local: local)
+    }
+
+    /// Keeps reps where the movement is as big as during the set, dropping
+    /// the walk-up, re-racking and rests. Each rep is judged by its own cycle.
+    static func inTheSet(_ reps: [Double], _ x: [Double], dt: Double, period p0: Double, local: [Double]) -> [Double] {
+        guard !reps.isEmpty, !x.isEmpty else { return reps }
+        let n = x.count
+        let w = max(3, Int((p0 / dt).rounded()) | 1)
+        let m = MotionAnalyzer.movingAverage(x, window: w)
+        let m2 = MotionAnalyzer.movingAverage(x.map { $0 * $0 }, window: w)
+        let spread = zip(m2, m).map { sqrt(max(0, $0 - $1 * $1)) }
+        func amp(_ r: Double) -> Double {
+            let q = local[min(n - 1, max(0, Int((r / dt).rounded())))]
+            let a = max(0, Int((r - q) / dt)), b = min(n, Int((r + 0.25 * q) / dt) + 1)
+            return b > a ? spread[a..<b].max() ?? 0 : 0
+        }
+        let amps = reps.map(amp)
+        let ref = amps.sorted()[amps.count / 2]
+        return zip(reps, amps).filter { $0.1 >= 0.5 * ref }.map(\.0)
+    }
+
+    /// The tempo at each moment. Sets speed up and slow down (people tire),
+    /// so one tempo for the whole clip merges fast reps or splits slow ones.
+    static func localPeriods(_ x: [Double], dt: Double, period p0: Double) -> [Double] {
+        let n = x.count, win = Int(max(8, 3 * p0) / dt)
+        guard win < n else { return [Double](repeating: p0, count: n) }
+        let stepI = max(1, Int(0.5 / dt))
+        let centres = Array(stride(from: 0, to: n, by: stepI))
+        let lo = max(0.5, 0.3 * p0), hi = min(6, 1.6 * p0, Double(win) * dt / 2)
+        var vals: [Double?] = centres.map { c in
+            let a = max(0, min(n - win, c - win / 2))
+            guard let (p, s) = period(Array(x[a..<(a + win)]), dt: dt, lo: lo, hi: hi), s > 0.3 else { return nil }
+            return p
+        }
+        guard let filled = MotionAnalyzer.fillGaps(vals) else { return [Double](repeating: p0, count: n) }
+        vals = filled.indices.map { i in
+            let s = filled[max(0, i - 2)...min(filled.count - 1, i + 2)].sorted()
+            return s[s.count / 2]
+        }
+        let v = vals.compactMap { $0 }
+        // Spread back over every sample.
+        return (0..<n).map { i in
+            let f = Double(i) / Double(stepI), k = min(v.count - 1, Int(f))
+            guard k + 1 < v.count else { return v[v.count - 1] }
+            return v[k] + (f - Double(k)) * (v[k + 1] - v[k])
+        }
     }
 
     // MARK: Tempo
 
     /// The rep period from autocorrelation: the first strong peak between
     /// 0.5 and 6 seconds (the first, so a double period isn't picked).
-    static func period(_ v: [Double], dt: Double) -> (Double, Double)? {
+    static func period(_ v: [Double], dt: Double, lo minP: Double = 0.5, hi maxP: Double = 6) -> (Double, Double)? {
         let m = v.reduce(0, +) / Double(v.count)
         let x = v.map { $0 - m }
         let e = dot(x, x)
         guard e > 0 else { return nil }
-        let lo = max(1, Int(0.5 / dt)), hi = min(x.count / 2, Int(6 / dt))
+        let lo = max(1, Int(minP / dt)), hi = min(x.count / 2, Int(maxP / dt))
         guard hi > lo + 2 else { return nil }
         var ac: [Double] = []
         for lag in lo...hi {
@@ -98,10 +153,10 @@ enum Rhythm {
     // MARK: Cycles
 
     /// Alternating peaks and troughs at least a third of a rep apart.
-    static func extremes(_ x: [Double], dt: Double, period: Double) -> [(i: Int, high: Bool)] {
-        let sep = max(1, Int(0.35 * period / dt))
+    static func extremes(_ x: [Double], dt: Double, period: Double, local: [Double]? = nil) -> [(i: Int, high: Bool)] {
         var out: [(i: Int, high: Bool)] = []
         for i in 1..<max(1, x.count - 1) {
+            let sep = max(1, Int(0.35 * (local?[i] ?? period) / dt))
             let a = max(0, i - sep), b = min(x.count - 1, i + sep)
             let window = x[a...b]
             let high: Bool
@@ -146,9 +201,11 @@ enum Rhythm {
     }
 
     /// Finds the reps and when each one lands.
-    static func cycles(_ x: [Double], times: [Double], period p: Double, startHigh: Bool? = nil, peakHigh: Bool? = nil) -> [Double] {
+    static func cycles(_ x: [Double], times: [Double], period p0: Double, startHigh: Bool? = nil, peakHigh: Bool? = nil,
+                       local: [Double]? = nil) -> [Double] {
         let dt = times[1] - times[0]
-        var ex = extremes(x, dt: dt, period: p)
+        func P(_ i: Int) -> Double { local.map { $0[min($0.count - 1, max(0, i))] } ?? p0 }
+        var ex = extremes(x, dt: dt, period: p0, local: local)
         guard ex.count >= 2 else { return [] }
         // Clip edges count as turning points: clips often start or end mid-rep.
         if ex[0].i > 0 { ex.insert((0, !ex[0].high), at: 0) }
@@ -176,12 +233,12 @@ enum Rhythm {
                     // The clip stops soon after this rep (a rower's last finish):
                     // there's no full return to judge it by. A full rise that
                     // really levelled off, not one still under way, counts.
-                    if rise < 0.6 * med || i > x.count - 1 - max(2, Int(0.1 * p / dt)) { continue }
+                    if rise < 0.6 * med || i > x.count - 1 - max(2, Int(0.1 * P(i) / dt)) { continue }
                 } else if n < ex.count - 1 {
                     guard let s = swing[n], s >= 0.35 * med else { continue }
                 } else {
                     // The clip ends here: only a rep if the body has settled, not still moving.
-                    let back = max(1, Int(0.25 * p / dt))
+                    let back = max(1, Int(0.25 * P(i) / dt))
                     if rise < 0.6 * med || abs(x[i] - x[max(0, i - back)]) > 0.3 * med { continue }
                 }
                 reps.append(crossing(x, times, from: ex[n - 1].i, to: i, frac: 0.8))
@@ -196,15 +253,18 @@ enum Rhythm {
         }
         // Two reps can't be closer than about half the tempo.
         var out: [Double] = []
-        for r in reps where out.last.map({ r - $0 >= 0.55 * p }) ?? true { out.append(r) }
+        for r in reps where out.last.map({ r - $0 >= 0.55 * P(Int((r / dt).rounded())) }) ?? true { out.append(r) }
         return out
     }
 
     /// A gap of about two reps means one was missed in between.
-    static func fillGaps(_ reps: [Double], period p: Double) -> [Double] {
+    static func fillGaps(_ reps: [Double], period p0: Double, local: [Double]? = nil, dt: Double = 1) -> [Double] {
         var out: [Double] = []
         for r in reps {
-            if let a = out.last, (1.6 * p)...(2.6 * p) ~= (r - a) { out.append((a + r) / 2) }
+            if let a = out.last {
+                let p = local.map { $0[min($0.count - 1, max(0, Int(((a + r) / 2 / dt).rounded())))] } ?? p0
+                if (1.6 * p)...(2.6 * p) ~= (r - a) { out.append((a + r) / 2) }
+            }
             out.append(r)
         }
         return out
