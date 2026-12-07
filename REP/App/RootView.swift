@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct RootView: View {
     @Environment(AppModel.self) private var app
@@ -217,12 +218,17 @@ struct CameraCapture: UIViewControllerRepresentable {
         let picker = UIImagePickerController()
         if UIImagePickerController.isSourceTypeAvailable(.camera) {
             picker.sourceType = .camera
+            // Media types must allow video before switching the camera to video,
+            // or UIKit throws and the app closes.
+            picker.mediaTypes = [UTType.movie.identifier]
             picker.cameraCaptureMode = .video
+            picker.cameraDevice = .rear
         } else {
             picker.sourceType = .photoLibrary
+            picker.mediaTypes = [UTType.movie.identifier]
         }
-        picker.mediaTypes = ["public.movie"]
         picker.videoQuality = .typeHigh
+        picker.videoMaximumDuration = 600
         picker.delegate = context.coordinator
         return picker
     }

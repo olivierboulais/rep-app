@@ -175,10 +175,14 @@ struct FillImage: View {
         GeometryReader { geo in
             if let image {
                 Image(uiImage: image).resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height).clipped()
+                    // A filled image is bigger than its frame; don't let the
+                    // hidden overflow catch taps meant for nearby buttons.
+                    .allowsHitTesting(false)
             } else {
                 Color(hex: 0x1A1A1A)
             }
         }
+        .contentShape(Rectangle())
     }
 }
 
