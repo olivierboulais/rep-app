@@ -176,16 +176,17 @@ struct GlassTabBar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            tab(.home, icon: "house", label: "Home")
+            tab(.home, label: "Home") { TabGlyph.home }
             Button { app.startNewVideo() } label: {
-                Image(systemName: "plus.app")
-                    .font(.system(size: 24, weight: .light))
-                    .foregroundStyle(Theme.text)
+                TabGlyph.create
+                    .stroke(Theme.text, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                    .frame(width: 24, height: 24)
                     .frame(width: 76, height: 50)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Make a video")
-            tab(.challenges, icon: "flag", label: "Challenges")
+            tab(.challenges, label: "Challenges") { TabGlyph.flag }
         }
         .padding(.horizontal, 8)
         .frame(height: 62)
@@ -195,19 +196,66 @@ struct GlassTabBar: View {
         .shadow(color: .black.opacity(0.5), radius: 16, y: 12)
     }
 
-    private func tab(_ t: AppModel.Tab, icon: String, label: String) -> some View {
+    /// Thin line icon; the current tab is bright with a dot under it.
+    private func tab(_ t: AppModel.Tab, label: String, glyph: () -> TabGlyph) -> some View {
         let on = app.tab == t
         return Button { app.tab = t } label: {
-            VStack(spacing: 3) {
-                Image(systemName: on ? icon + ".fill" : icon).font(.system(size: 21, weight: .light))
-                if on { Text(label.uppercased()).font(AppFont.ui(9)) }
+            VStack(spacing: 6) {
+                glyph()
+                    .stroke(Theme.text.opacity(on ? 1 : 0.45), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
+                    .frame(width: 22, height: 22)
+                Circle().fill(Theme.text).frame(width: 4, height: 4).opacity(on ? 1 : 0)
             }
-            .foregroundStyle(Theme.text)
+            .padding(.top, 8)
             .frame(width: 76, height: 50)
+            .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.15), value: on)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The tab bar's own minimal line icons, drawn on a 24-point grid.
+struct TabGlyph: Shape {
+    let draw: (inout Path) -> Void
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        draw(&p)
+        let s = min(rect.width, rect.height) / 24
+        return p.applying(CGAffineTransform(scaleX: s, y: s)).offsetBy(dx: rect.minX, dy: rect.minY)
+    }
+
+    /// A roof and walls, open at the bottom centre for a doorway.
+    static let home = TabGlyph { p in
+        p.move(to: CGPoint(x: 9.5, y: 21))
+        p.addLine(to: CGPoint(x: 4, y: 21))
+        p.addLine(to: CGPoint(x: 4, y: 10.5))
+        p.addLine(to: CGPoint(x: 12, y: 3.5))
+        p.addLine(to: CGPoint(x: 20, y: 10.5))
+        p.addLine(to: CGPoint(x: 20, y: 21))
+        p.addLine(to: CGPoint(x: 14.5, y: 21))
+        p.move(to: CGPoint(x: 9.5, y: 21))
+        p.addLine(to: CGPoint(x: 9.5, y: 15.5))
+        p.addLine(to: CGPoint(x: 14.5, y: 15.5))
+        p.addLine(to: CGPoint(x: 14.5, y: 21))
+    }
+
+    /// A rounded square with a plus.
+    static let create = TabGlyph { p in
+        p.addRoundedRect(in: CGRect(x: 3, y: 3, width: 18, height: 18), cornerSize: CGSize(width: 6, height: 6))
+        p.move(to: CGPoint(x: 12, y: 8)); p.addLine(to: CGPoint(x: 12, y: 16))
+        p.move(to: CGPoint(x: 8, y: 12)); p.addLine(to: CGPoint(x: 16, y: 12))
+    }
+
+    /// A pole and a pennant.
+    static let flag = TabGlyph { p in
+        p.move(to: CGPoint(x: 6, y: 21.5)); p.addLine(to: CGPoint(x: 6, y: 3))
+        p.move(to: CGPoint(x: 6, y: 4))
+        p.addLine(to: CGPoint(x: 19, y: 8.5))
+        p.addLine(to: CGPoint(x: 6, y: 13))
     }
 }
 
