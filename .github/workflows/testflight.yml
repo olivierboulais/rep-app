@@ -79,6 +79,14 @@ jobs:
             | tail -n 60
           if [ -z "$SUPABASE_URL" ]; then echo "::warning::No SUPABASE_URL secret: this build shares challenges by link only"; fi
 
+      - name: Add entitlements to the archive
+        run: |
+          # The archive is built unsigned, which drops the entitlements; the App Store
+          # signing step keeps only what the archived app asks for. Stamp them back on.
+          APP="$RUNNER_TEMP/REP.xcarchive/Products/Applications/REP.app"
+          codesign --force --sign - --entitlements Support/REP.entitlements --timestamp=none "$APP"
+          codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert xml1 -o - - | grep -E "applesignin|associated-domains"
+
       - name: Check signed entitlements
         continue-on-error: true
         run: |
