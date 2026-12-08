@@ -213,6 +213,10 @@ final class ChallengeLinkCodecTests: XCTestCase {
         board.entries(for: id).forEach { board.remove($0.id) }
     }
 
+    func testEveryTextureIsBundled() {
+        for t in CustomChallenges.textures { XCTAssertNotNil(BundleMedia.image("cover-" + t), t) }
+    }
+
     func testCustomChallengeFindsItsPhoto() {
         XCTAssertEqual(ChallengeItem.forExerciseInLibrary("push ups")?.id, "push-ups")
         XCTAssertEqual(ChallengeItem.forExerciseInLibrary("Muscle-up")?.id, "muscle-ups")

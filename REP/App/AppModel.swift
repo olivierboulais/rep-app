@@ -367,21 +367,40 @@ final class CustomChallenges {
             return ChallengeItem(id: id, name: name, category: cat, unit: unit,
                                  levels: [max(1, (target * 0.5).rounded()), target, (target * 1.5).rounded()],
                                  focus: from.map { "From \($0)" } ?? "Your challenge",
-                                 cover: cover ?? ChallengeItem.forExerciseInLibrary(name)?.cover ?? "custom", rules: rules, isCustom: true)
+                                 cover: cover ?? "custom", rules: rules, isCustom: true)
         }
     }
 
     private(set) var items: [Saved] = []
     private let key = "rep.customChallenges"
 
+    /// Satin textures for challenges you make: each one gets a different colour.
+    static let textures = ["ember", "violet", "steel", "teal", "moss", "amber", "rose", "sand", "cobalt", "bone"].map { "texture-" + $0 }
+
     init() {
         if let data = UserDefaults.standard.data(forKey: key), let list = try? JSONDecoder().decode([Saved].self, from: data) { items = list }
+        // Older challenges had one shared picture: give each its own texture.
+        var changed = false
+        for i in items.indices.reversed() where items[i].cover == nil {
+            items[i].cover = nextTexture()
+            changed = true
+        }
+        if changed { persist() }
+    }
+
+    /// The texture used least so far, starting from a different colour each time.
+    private func nextTexture() -> String {
+        let used = items.compactMap(\.cover)
+        let start = items.count % Self.textures.count
+        let order = Self.textures[start...] + Self.textures[..<start]
+        return order.min { a, b in used.filter { $0 == a }.count < used.filter { $0 == b }.count } ?? Self.textures[0]
     }
 
     @discardableResult
     func add(name: String, unit: LookUnit, target: Double, category: TrainingCategory, rules: String) -> ChallengeItem {
         let saved = Saved(id: "my-" + UUID().uuidString.prefix(8).lowercased(), name: name, unit: unit, target: target,
-                          category: category.rawValue, rules: rules.isEmpty ? "Your rules. Results are self-reported." : rules)
+                          category: category.rawValue, rules: rules.isEmpty ? "Your rules. Results are self-reported." : rules,
+                          cover: nextTexture())
         items.insert(saved, at: 0)
         persist()
         return saved.item
@@ -394,7 +413,7 @@ final class CustomChallenges {
         let unit: LookUnit = c.metric == .reps ? .reps : (c.metric == .duration ? .sec : .kg)
         let cat: TrainingCategory = c.category == .endurance ? .cardio : (c.category == .mobility ? .mobility : .strength)
         items.insert(Saved(id: c.id, name: String(c.title.prefix(40)), unit: unit, target: c.suggestedTarget,
-                           category: cat.rawValue, rules: c.rules.first ?? "Results are self-reported.", from: from, cover: cover), at: 0)
+                           category: cat.rawValue, rules: c.rules.first ?? "Results are self-reported.", from: from, cover: cover ?? nextTexture()), at: 0)
         persist()
     }
 
