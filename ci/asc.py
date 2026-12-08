@@ -41,7 +41,7 @@ def app_id():
     return call("GET", "/apps", params={"filter[bundleId]": BUNDLE})["data"][0]["id"]
 
 
-def invite(email, first, last):
+def invite(email, first, last, resend=False):
     aid = app_id()
     users = call("GET", "/users", params={"limit": 200}) or {"data": []}
     if any(u["attributes"]["username"].lower() == email.lower() for u in users["data"]):
@@ -49,8 +49,13 @@ def invite(email, first, last):
         return
     pending = call("GET", "/userInvitations", params={"filter[email]": email}) or {"data": []}
     if pending["data"]:
-        print(f"{email} already has a pending invitation (expires {pending['data'][0]['attributes'].get('expirationDate')}).")
-        return
+        if not resend:
+            print(f"{email} already has a pending invitation (expires {pending['data'][0]['attributes'].get('expirationDate')}).")
+            return
+        # A fresh email: cancel the pending invitation, then invite again.
+        for inv in pending["data"]:
+            call("DELETE", f"/userInvitations/{inv['id']}")
+        print(f"Cancelled the pending invitation for {email}; sending a new one.")
     res = call("POST", "/userInvitations", json={"data": {
         "type": "userInvitations",
         "attributes": {"email": email, "firstName": first, "lastName": last,
@@ -134,7 +139,7 @@ def crashes():
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "invite":
-        invite(*sys.argv[2:5])
+        invite(*sys.argv[2:5], resend=len(sys.argv) > 5 and sys.argv[5] == "resend")
     elif cmd == "internal":
         add_internal(*sys.argv[2:5])
     elif cmd == "crashes":
