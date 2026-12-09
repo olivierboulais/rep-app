@@ -135,21 +135,71 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .grid3 h3{font-size:clamp(26px,2.6vw,36px)}
 .grid3 p{color:var(--soft);font-size:15px;max-width:30em}
 .grid3 .lbl{display:flex;justify-content:space-between}
-@media(max-width:860px){.grid3{grid-template-columns:1fr}.grid3 article+article{border-left:0;border-top:1px solid var(--rule);padding-left:0}}
+.viz{position:relative;aspect-ratio:4/3.4;border-radius:18px;background:var(--bg2);overflow:hidden;margin-bottom:6px}
+.viz>svg{position:absolute;inset:0;width:100%;height:100%}
+.viz .cnt{position:absolute;right:16px;top:14px;text-align:right}
+.viz .cnt b{display:block;font:300 40px/1 "IBM Plex Mono",monospace;color:var(--ink)}
+.v2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+.v2::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55))}
+.v2 .sel{position:absolute;left:8%;bottom:10%;z-index:2;padding:10px 12px;border:1px dashed rgba(255,255,255,.7);transition:all .4s cubic-bezier(.2,.8,.2,1)}
+.v2 .sel i{position:absolute;width:8px;height:8px;background:#fff;border-radius:2px}
+.v2 .sel i:nth-child(1){left:-4px;top:-4px}.v2 .sel i:nth-child(2){right:-4px;top:-4px}.v2 .sel i:nth-child(3){left:-4px;bottom:-4px}.v2 .sel i:nth-child(4){right:-4px;bottom:-4px}
+.v2 .g{color:var(--c2,#f4f4f2);transition:color .4s}
+.v2 .g .q b{display:block;font:300 46px/.9 "IBM Plex Mono",monospace}
+.v2 .g .q i{display:block;font:400 9px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid currentColor;padding-top:6px;margin-top:6px;width:80px}
+.v2 .g .b{font:800 84px/.8 "Archivo",sans-serif}
+.v2 .g .bar{width:170px;font:400 11px/1 "IBM Plex Mono",monospace}
+.v2 .g .bar div{height:6px;border-radius:9px;background:rgba(255,255,255,.25);margin-top:8px}
+.v2 .g .bar div span{display:block;height:100%;width:70%;border-radius:9px;background:currentColor}
+.v2 .styles{position:absolute;left:12px;right:12px;top:12px;z-index:2;display:flex;gap:5px;flex-wrap:wrap}
+.v2 .styles span{font:400 11px/1 "Inter",sans-serif;padding:6px 9px;border-radius:99px;background:rgba(0,0,0,.45);color:#ddd;transition:all .3s}
+.v2 .styles span.on{background:#f4f4f2;color:#0c0c0c}
+.v3{padding:16px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+.msg{max-width:78%;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s cubic-bezier(.2,.8,.2,1)}
+.msg.in{opacity:1;transform:none}
+.msg.me{align-self:flex-end}
+.msg .bub{border-radius:18px;padding:9px 13px;font-size:14px;line-height:1.35}
+.msg.me .bub{background:#f4f4f2;color:#0c0c0c;border-bottom-right-radius:6px}
+.msg.them .bub{background:#2a2a2a;border-bottom-left-radius:6px}
+.msg .vid{position:relative;width:118px;aspect-ratio:9/14;border-radius:14px;overflow:hidden}
+.msg .vid img{width:100%;height:100%;object-fit:cover}
+.msg .vid b{position:absolute;left:8px;bottom:6px;font:300 26px/1 "IBM Plex Mono",monospace;color:#fff}
+.msg .link{margin-top:7px;border-radius:12px;background:#e4e3df;padding:8px 10px;font-size:12px;color:#333}
+.msg .link strong{display:block;color:#0c0c0c;font-weight:500;font-size:13px}
+.msg.sys{align-self:center;max-width:none}
+.msg.sys span{display:inline-block;font:400 11px/1 "IBM Plex Mono",monospace;color:var(--lime);border:1px solid #3a3a3a;border-radius:99px;padding:7px 11px}
+@media(max-width:960px){.grid3{grid-template-columns:1fr}.grid3 article+article{border-left:0;border-top:1px solid var(--rule);padding-left:0}.viz{max-width:520px}}
 </style>
 <section class="wrap" aria-label="What REP does">
   <div class="grid3">
-    <article><span class="lbl"><span>/01</span><span>On your phone</span></span><h3>Counts every rep</h3><p>REP follows your body through the clip and finds the rhythm of your set, so the number goes up the moment each rep lands. Holds start when you settle.</p></article>
-    <article><span class="lbl"><span>/02</span><span>Five styles</span></span><h3>Draws the graphics</h3><p>Your count, weight and exercise sit in the video like a broadcast graphic. Drag it anywhere, pinch to size, pick a colour.</p></article>
-    <article><span class="lbl"><span>/03</span><span>Any chat</span></span><h3>Starts a challenge</h3><p>Send your video with a challenge. Friends take it on in REP, and every result lands on one scoreboard.</p></article>
+    <article>
+      <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
+      <span class="lbl"><span>/01</span><span>On your phone</span></span><h3>Counts every rep</h3><p>REP follows your body through the clip and finds the rhythm of your set, so the number goes up the moment each rep lands. Holds start when you settle.</p>
+    </article>
+    <article>
+      <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><i></i><i></i><i></i><i></i><div class="g" id="vg"></div></div></div>
+      <span class="lbl"><span>/02</span><span>Five styles</span></span><h3>Draws the graphics</h3><p>Your count, weight and exercise sit in the video like a broadcast graphic. Drag it anywhere, pinch to size, pick a colour.</p>
+    </article>
+    <article>
+      <div class="viz v3" id="chat" aria-label="A chat where a challenge is sent and a friend's score comes back">
+        <div class="msg me"><div class="vid"><img src="assets/pushups.jpg" alt="" loading="lazy"><b>20</b></div></div>
+        <div class="msg me"><div class="bub">20 push-ups. Your turn.<div class="link"><strong>Push-ups challenge</strong>REP · Medium · 20 reps</div></div></div>
+        <div class="msg them"><div class="bub">On it.</div></div>
+        <div class="msg sys"><span>● Maya posted 23 reps</span></div>
+      </div>
+      <span class="lbl"><span>/03</span><span>Any chat</span></span><h3>Starts a challenge</h3><p>Send your video with a challenge. Friends take it on in REP, and every result lands on one scoreboard.</p>
+    </article>
   </div>
 </section>
 
 <style>
-.rail-head{display:flex;justify-content:space-between;align-items:end;gap:16px;padding-top:clamp(64px,8vw,120px)}
+.rail-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 16px;padding-top:clamp(64px,8vw,120px)}
 .rail-head h2{font-size:clamp(34px,4vw,56px)}
-.rail-nav{display:flex;gap:8px;align-items:center}
-.rail-nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:none;color:var(--ink);cursor:pointer;font-size:16px}
+.rail-nav{display:flex;gap:8px;align-items:center;flex:none}
+.rail-nav .lbl{margin-right:10px}
+.rail-nav button{flex:none;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--rule);background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center;transition:background .2s,color .2s}
+.rail-nav button:hover{background:var(--ink);color:#0c0c0c}
+.rail-nav svg{width:16px;height:16px}
 .rail{display:flex;gap:clamp(12px,1.6vw,20px);overflow-x:auto;scroll-snap-type:x mandatory;padding:36px max(4vw,16px) 12px;margin-top:8px;scrollbar-width:none;cursor:grab;align-items:flex-start}
 .rail::-webkit-scrollbar{display:none}
 .rail.drag{cursor:grabbing;scroll-snap-type:none}
@@ -165,7 +215,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 <section aria-labelledby="ch-h" id="challenges">
   <div class="wrap rail-head">
     <div><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick a level. Or make your own.</h2></div>
-    <div class="rail-nav"><span class="lbl">40+</span><button id="prev" aria-label="Previous challenges">←</button><button id="next" aria-label="Next challenges">→</button></div>
+    <div class="rail-nav"><span class="lbl">40+</span><button id="prev" aria-label="Previous challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4 3 8l4 4"/></svg></button><button id="next" aria-label="Next challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
   </div>
   <div class="rail" id="rail"></div>
 </section>
@@ -209,21 +259,59 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </section>
 
 <style>
-.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule)}
-.plans>div{padding:28px 28px 32px 0;display:grid;gap:14px;align-content:start}
-.plans>div+div{border-left:1px solid var(--rule);padding-left:28px}
-.plans h2{font-size:clamp(34px,4vw,56px)}
-.plans .price{font:300 clamp(40px,4.2vw,60px)/1 "Space Grotesk",sans-serif}
-.plans .price small{display:block;font:400 14px/1.4 "Inter",sans-serif;color:var(--mute);margin-top:10px}
-.plans ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
-.plans li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px;color:var(--soft)}
-@media(max-width:860px){.plans{grid-template-columns:1fr}.plans>div+div{border-left:0;border-top:1px solid var(--rule);padding-left:0}}
+.price-wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(28px,5vw,80px);border-top:1px solid var(--rule);padding-top:clamp(28px,4vw,48px);align-items:start}
+.price-wrap h2{font-size:clamp(34px,4vw,56px);margin-top:10px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:99px;padding:4px;gap:4px}
+.seg button{min-height:40px;padding:0 18px;border-radius:99px;border:0;background:none;color:var(--soft);font:400 14px/1 "Inter",sans-serif;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:#0c0c0c}
+.seg button em{font-style:normal;color:var(--lime);margin-left:6px;font-size:12px}
+.seg button[aria-pressed=true] em{color:#4a5a12}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.big{margin-top:26px;font:300 clamp(64px,8vw,120px)/.9 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.big-sub{color:var(--mute);margin-top:12px;min-height:1.5em}
+.cmp{width:100%;border-collapse:collapse;margin-top:30px;font-size:15px}
+.cmp th{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute);text-align:center;padding:10px 0;width:70px}
+.cmp th:first-child{text-align:left;width:auto}
+.cmp td{border-top:1px solid var(--rule);padding:11px 0;color:var(--soft)}
+.cmp td+td{text-align:center;color:var(--mute);transition:color .3s,background .3s}
+.cmp .on{color:var(--ink);background:rgba(255,255,255,.04)}
+.cmp .yes::before{content:"✓";color:var(--lime)}
+.cmp .no::before{content:"–"}
+.frame{position:relative;aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#000;border:1px solid #2a2a2a}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.6))}
+.frame .layer{position:absolute;inset:0;z-index:2;transition:opacity .5s}
+.frame .fq{position:absolute;left:24px;bottom:26px;color:#fff}
+.frame .fq b{display:block;font:300 64px/.9 "IBM Plex Mono",monospace}
+.frame .fq i{display:block;font:400 10px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid #fff;padding-top:7px;margin-top:8px;width:100px}
+.frame .wm{position:absolute;right:20px;bottom:22px;font:800 18px/1 "Archivo",sans-serif;color:rgba(255,255,255,.75)}
+.frame .fb{position:absolute;left:22px;bottom:20px;color:var(--lime);font:800 150px/.78 "Archivo",sans-serif}
+.frame .fb small{display:block;font:500 13px/1 "Inter",sans-serif;color:#fff;margin-top:10px}
+.frame .badge{position:absolute;left:16px;top:16px;font:400 11px/1 "IBM Plex Mono",monospace;padding:7px 10px;border-radius:99px;background:rgba(0,0,0,.5);color:#ddd}
+@media(max-width:860px){.price-wrap{grid-template-columns:1fr}.frame{max-width:420px}}
 </style>
 <section class="wrap" id="pro" aria-labelledby="pro-h">
-  <div class="plans">
-    <div><span class="lbl">/ Plans</span><h2 id="pro-h">Free to make. Pro to own it.</h2><p class="lbl" style="margin-top:6px">Planned prices in US dollars. Cancel anytime in your Apple ID settings.</p></div>
-    <div><span class="lbl">Free</span><p class="price">$0<small>Everything to film, count and challenge.</small></p><ul><li>Rep and hold counting</li><li>Quiet and Ring styles</li><li>Challenges and scoreboards</li><li>Small REP mark on videos</li></ul></div>
-    <div><span class="lbl"><b>●</b> REP Pro</span><p class="price">$39.99<small>a year, first week free. Or $6.99 a month.</small></p><ul><li>No REP mark</li><li>Bold, Bar and Tally styles</li><li>Saved templates</li><li>Everything in Free</li></ul></div>
+  <div class="price-wrap">
+    <div>
+      <span class="lbl">/ Plans</span>
+      <h2 id="pro-h">Free to make. Pro to own it.</h2>
+      <div class="ctl">
+        <div class="seg" id="tier" role="group" aria-label="Plan"><button aria-pressed="false" data-v="free">Free</button><button aria-pressed="true" data-v="pro">Pro</button></div>
+        <div class="seg" id="bill" role="group" aria-label="Billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
+      </div>
+      <p class="big" id="price" aria-live="polite">$39.99</p>
+      <p class="big-sub" id="psub">a year, first week free. About $3.33 a month.</p>
+      <table class="cmp">
+        <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+        <tbody id="cmp"></tbody>
+      </table>
+      <p class="lbl" style="margin-top:14px">Planned prices in US dollars. Cancel anytime in your Apple ID settings.</p>
+    </div>
+    <div class="frame" aria-label="The same video on Free and on Pro">
+      <img src="assets/backsquat.jpg" alt="Back squat" loading="lazy">
+      <div class="layer" id="lf" style="opacity:0"><span class="badge">Free</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
+      <div class="layer" id="lp"><span class="badge">Pro · Bold · no mark</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
+    </div>
   </div>
 </section>
 
@@ -370,6 +458,70 @@ else {
     else { list = START.slice(); step = 0; board.innerHTML = ""; paint(); }
   }, 2600);
 }
+// /01 pose: a push-up, its joints tracked, the rhythm traced beneath
+const pose = $("pose"), pc = $("pc");
+const hist = []; let pcount = 0, lastU = 0, pt0 = performance.now(), peaks = [];
+function poseFrame(now) {
+  const T = 1.5, u = still ? 0.5 : (1 - Math.cos(2 * Math.PI * ((now - pt0) / 1000) / T)) / 2;
+  const W = [128, 218], A = [328, 218], S = [142, 136 + 46 * u];
+  const L = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+  const H = L(S, A, .5), K = L(S, A, .75), N = [S[0] - 24, S[1] - 10 - 4 * u];
+  const E = [(S[0] + W[0]) / 2 + 6 + 30 * u, (S[1] + W[1]) / 2 + 4 * u];
+  hist.push(S[1]); if (hist.length > 120) hist.shift();
+  if (!still && lastU > .5 && u <= .5 && u < lastU) { pcount = pcount >= 20 ? 1 : pcount + 1; pc.textContent = pcount; peaks.push(0); }
+  peaks = peaks.map(x => x + 1).filter(x => x < 120); lastU = u;
+  const bones = [[N, S], [S, E], [E, W], [S, H], [H, K], [K, A]];
+  const wave = hist.map((y, i) => `${30 + i * 2.85},${250 + (y - 136) * 1.1}`).join(" ");
+  pose.innerHTML =
+    `<g stroke="#232323">${[60, 110, 160, 210].map(y => `<line x1="20" x2="380" y1="${y}" y2="${y}"/>`).join("")}</g>` +
+    `<line x1="20" x2="380" y1="226" y2="226" stroke="#333"/>` +
+    bones.map(([p, q]) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#f4f4f2" stroke-width="3" stroke-linecap="round"/>`).join("") +
+    [N, S, E, W, H, K, A].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#0c0c0c" stroke="#d9fa72" stroke-width="2"/>`).join("") +
+    `<polyline points="${wave}" fill="none" stroke="#d9fa72" stroke-width="2"/>` +
+    peaks.map(x => `<line x1="${30 + (hist.length - 1 - x) * 2.85}" x2="${30 + (hist.length - 1 - x) * 2.85}" y1="300" y2="316" stroke="#d9fa72" stroke-width="2"/>`).join("") +
+    `<text x="20" y="330" fill="#8a8a8a" font-family="IBM Plex Mono, monospace" font-size="11">shoulder height · one tick per rep</text>`;
+  if (!still) requestAnimationFrame(poseFrame);
+}
+if (still) { pc.textContent = "12"; } 
+requestAnimationFrame(poseFrame);
+
+// /02 graphics: cycle styles and colours inside the editor's selection box
+const vs = $("vs"), vg = $("vg"), V2 = ["Quiet", "Ring", "Bold", "Bar", "Tally"], C2 = ["#f4f4f2", "#d9fa72", "#d2a26f", "#8fa3c8", "#f4f4f2"];
+vs.innerHTML = V2.map(v => `<span>${v}</span>`).join("");
+let vi = 0;
+function v2() {
+  const s = V2[vi];
+  [...vs.children].forEach((x, i) => x.classList.toggle("on", i === vi));
+  document.querySelector(".v2").style.setProperty("--c2", C2[vi]);
+  vg.innerHTML = s === "Quiet" ? `<div class="q"><b>15</b><i>SWINGS · 24 KG</i></div>`
+    : s === "Ring" ? `<svg width="92" height="92" viewBox="0 0 40 40" style="transform:rotate(-90deg)"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2.4"/><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="30"/></svg><b style="position:absolute;inset:0;display:grid;place-items:center;font:300 26px/1 IBM Plex Mono,monospace">15</b>`
+    : s === "Bold" ? `<div class="b">15</div>`
+    : s === "Bar" ? `<div class="bar">15 / 20 SWINGS<div><span></span></div></div>`
+    : `<svg width="96" height="44" viewBox="0 0 76 44"><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 4v36M13 4v36M21 4v36M29 4v36M1 34 33 10M45 4v36M53 4v36"/></g></svg>`;
+  vi = (vi + 1) % V2.length;
+}
+v2(); if (!still) setInterval(v2, 1800);
+
+// /03 chat: the challenge goes out and a score comes back
+const msgs = [...document.querySelectorAll("#chat .msg")];
+function chat() { msgs.forEach(m => m.classList.remove("in")); msgs.forEach((m, i) => setTimeout(() => m.classList.add("in"), 300 + i * 1100)); }
+if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(chat, 7500); }
+
+// Plans: Free / Pro, yearly / monthly, and the same video on each
+const ROWS = [["Rep and hold counting", 1, 1], ["Quiet and Ring styles", 1, 1], ["Challenges and scoreboards", 1, 1], ["Bold, Bar and Tally styles", 0, 1], ["Saved templates", 0, 1], ["No REP mark on videos", 0, 1]];
+let tier = "pro", bill = "year";
+function plans() {
+  $("cmp").innerHTML = ROWS.map(([f, a, b]) => `<tr><td>${f}</td><td class="${a ? "yes" : "no"}${tier === "free" ? " on" : ""}"></td><td class="${b ? "yes" : "no"}${tier === "pro" ? " on" : ""}"></td></tr>`).join("");
+  $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
+  $("psub").textContent = tier === "free" ? "Everything to film, count and challenge." : bill === "year" ? "a year, first week free. About $3.33 a month." : "a month. Switch to yearly any time.";
+  $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
+  $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0;
+  [...$("tier").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tier)));
+  [...$("bill").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === bill)));
+}
+$("tier").onclick = e => { const b = e.target.closest("button"); if (b) { tier = b.dataset.v; plans(); } };
+$("bill").onclick = e => { const b = e.target.closest("button"); if (b) { bill = b.dataset.v; plans(); } };
+plans();
 }
 </script>
 </body>
