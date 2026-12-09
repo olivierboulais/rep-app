@@ -61,7 +61,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);padding-block:clamp(36px,6vw,88px) clamp(28px,4vw,56px);align-items:stretch}
 .hero h1{font-size:clamp(44px,6.6vw,104px);line-height:.98}
-.hero .left{display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+.hero .left{display:flex;flex-direction:column;justify-content:space-between;gap:28px}
 .hero .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .hero .sub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end}
 .hero .sub p{color:var(--soft);font-size:16px;max-width:24em}
@@ -105,11 +105,11 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 <main id="top">
 <section class="wrap hero" aria-labelledby="h1">
   <div class="left">
-    <div class="meta"><span class="lbl">/ REP for iPhone</span><span class="lbl">Train · Create · Publish · Challenge</span></div>
+    <div class="meta"><span class="lbl">/ REP for iPhone</span></div>
     <h1 id="h1">Make your training look as good as it feels.</h1>
     <div class="sub">
-      <p>Film a set. REP counts every rep as it happens, draws a clean graphic into the video and turns it into a challenge for your friends.</p>
-      <div class="ctas"><a class="box" href="#get">Join the beta</a><a class="txt" href="#demo">Try the demo</a></div>
+      <p>Film a set. REP counts every rep.</p>
+      <div class="ctas"><a class="box" href="#get">Join the beta</a></div>
     </div>
   </div>
   <div class="demo" id="demo" aria-label="Live demo of REP's rep counter">
@@ -124,7 +124,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
       <div class="row" id="st" aria-label="Graphic style"></div>
       <div class="row" id="co" aria-label="Colour"></div>
     </div>
-    <p class="lbl">Drag the timeline. Tap a style. This is how REP works.</p>
+    <p class="lbl">Drag it. Tap a style.</p>
   </div>
 </section>
 
@@ -174,11 +174,11 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
   <div class="grid3">
     <article>
       <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
-      <span class="lbl"><span>/01</span><span>On your phone</span></span><h3>Counts every rep</h3><p>REP follows your body through the clip and finds the rhythm of your set, so the number goes up the moment each rep lands. Holds start when you settle.</p>
+      <span class="lbl"><span>/01</span></span><h3>Counts every rep</h3><p>Tracks your body. Counts each rep as it lands.</p>
     </article>
     <article>
       <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><i></i><i></i><i></i><i></i><div class="g" id="vg"></div></div></div>
-      <span class="lbl"><span>/02</span><span>Five styles</span></span><h3>Draws the graphics</h3><p>Your count, weight and exercise sit in the video like a broadcast graphic. Drag it anywhere, pinch to size, pick a colour.</p>
+      <span class="lbl"><span>/02</span></span><h3>Draws the graphics</h3><p>Five styles, timed to every rep.</p>
     </article>
     <article>
       <div class="viz v3" id="chat" aria-label="A chat where a challenge is sent and a friend's score comes back">
@@ -187,7 +187,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
         <div class="msg them"><div class="bub">On it.</div></div>
         <div class="msg sys"><span>● Maya posted 23 reps</span></div>
       </div>
-      <span class="lbl"><span>/03</span><span>Any chat</span></span><h3>Starts a challenge</h3><p>Send your video with a challenge. Friends take it on in REP, and every result lands on one scoreboard.</p>
+      <span class="lbl"><span>/03</span></span><h3>Starts a challenge</h3><p>Send it. Friends answer on one scoreboard.</p>
     </article>
   </div>
 </section>
@@ -214,7 +214,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </style>
 <section aria-labelledby="ch-h" id="challenges">
   <div class="wrap rail-head">
-    <div><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick a level. Or make your own.</h2></div>
+    <div><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick one. Or make your own.</h2></div>
     <div class="rail-nav"><span class="lbl">40+</span><button id="prev" aria-label="Previous challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4 3 8l4 4"/></svg></button><button id="next" aria-label="Next challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
   </div>
   <div class="rail" id="rail"></div>
@@ -242,18 +242,17 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
   <div class="txt-col">
     <span class="lbl">/ How challenges work</span>
     <h2 id="sb-h" style="margin-top:10px">Send it. See who answers.</h2>
-    <p>Your video and the challenge go out together, in iMessage, WhatsApp or anywhere. Nobody needs to follow anyone.</p>
     <ol class="steps">
-      <li><span class="lbl">01</span>Publish your set and tap Challenge a friend.</li>
-      <li><span class="lbl">02</span>They open it in REP and film their own. Free account, no fees.</li>
-      <li><span class="lbl">03</span>Results and videos arrive on the scoreboard, live.</li>
+      <li><span class="lbl">01</span>Send it in any chat.</li>
+      <li><span class="lbl">02</span>They film theirs.</li>
+      <li><span class="lbl">03</span>Scores land here.</li>
     </ol>
   </div>
   <div>
     <div class="board" aria-label="Example scoreboard, updating">
-      <header><span class="lbl">Push-ups · Medium · 20 reps</span><span class="lbl"><b>●</b> Live</span></header>
+      <header><span class="lbl">Push-ups · 20 reps</span><span class="lbl"><b>●</b> Live</span></header>
       <ol id="board"></ol>
-      <div class="foot"><span class="lbl">Example. Names are made up.</span><span class="lbl">Self-reported</span></div>
+      <div class="foot"><span class="lbl">Example names</span><span class="lbl">Self-reported</span></div>
     </div>
   </div>
 </section>
@@ -300,17 +299,17 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
         <div class="seg" id="bill" role="group" aria-label="Billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
       </div>
       <p class="big" id="price" aria-live="polite">$39.99</p>
-      <p class="big-sub" id="psub">a year, first week free. About $3.33 a month.</p>
+      <p class="big-sub" id="psub">a year · first week free</p>
       <table class="cmp">
         <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
         <tbody id="cmp"></tbody>
       </table>
-      <p class="lbl" style="margin-top:14px">Planned prices in US dollars. Cancel anytime in your Apple ID settings.</p>
+      <p class="lbl" style="margin-top:14px">USD, planned. Cancel anytime.</p>
     </div>
     <div class="frame" aria-label="The same video on Free and on Pro">
       <img src="assets/backsquat.jpg" alt="Back squat" loading="lazy">
       <div class="layer" id="lf" style="opacity:0"><span class="badge">Free</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
-      <div class="layer" id="lp"><span class="badge">Pro · Bold · no mark</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
+      <div class="layer" id="lp"><span class="badge">Pro</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
     </div>
   </div>
 </section>
@@ -324,7 +323,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </style>
 <section class="wrap end" id="get" aria-labelledby="end-h">
   <h2 id="end-h">Your next set is your first video.</h2>
-  <div class="side"><span class="lbl">/ Coming to the App Store</span><p>REP is in testing on iPhone. Want in early? Write to ob@olivierboulais.ca and we'll send you an invite.</p><a class="box" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta</a></div>
+  <div class="side"><span class="lbl">/ In testing on iPhone</span><a class="box" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta</a></div>
 </section>
 </main>
 
@@ -340,11 +339,11 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </style>
 <footer class="ft">
   <div class="wrap">
-    <div><a class="logo" href="#top">REP<sup>®</sup></a><p class="lbl" style="margin-top:12px;max-width:26em">Make your training look as good as it feels.</p></div>
+    <div><a class="logo" href="#top">REP<sup>®</sup></a></div>
     <div><h4>Product</h4><ul><li><a href="#demo">Demo</a></li><li><a href="#challenges">Challenges</a></li><li><a href="#pro">Pro</a></li></ul></div>
     <div><h4>Help</h4><ul><li><a href="support.html">Support</a></li><li><a href="mailto:ob@olivierboulais.ca">Contact</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul></div>
-    <div class="base"><span class="lbl">© 2026 REP</span><span class="lbl">iPhone · iOS 17+</span></div>
+    <div class="base"><span class="lbl">© 2026 REP</span><span class="lbl">iPhone</span></div>
   </div>
 </footer>
 
@@ -426,7 +425,7 @@ requestAnimationFrame(n => { last = n; loop(n); });
 
 const CH = [["pullups","Pull-ups","Strength","3 · 8 · 15 reps"],["deadhang","Dead hang","Holds","0:30 · 1:00 · 2:00"],["ropes","Battle ropes","Cardio","0:30 · 1:00 · 1:30"],["lunges","Lunges","Strength","10 · 20 · 40 reps"],["plank","Plank","Holds","1:00 · 2:00 · 3:00"],["backsquat","Back squat","Strength","3 · 5 · 8 reps"],["handstand","Handstand","Holds","0:10 · 0:30 · 1:00"],["burpees","Burpees","Cardio","10 · 25 · 50 reps"],["sled","Sled push","Cardio","0:20 · 0:40 · 1:00"],["wallballs","Wall balls","Cardio","20 · 35 · 50 reps"]];
 const rail = $("rail");
-rail.innerHTML = CH.map(([f, n, c, l]) => `<a href="#get" draggable="false"><div class="im"><img src="assets/${f}.jpg" alt="${n}" loading="lazy"></div><span class="lbl">${c} / ${l}</span><h3>${n}</h3></a>`).join("");
+rail.innerHTML = CH.map(([f, n, c, l]) => `<a href="#get" draggable="false"><div class="im"><img src="assets/${f}.jpg" alt="${n}" loading="lazy"></div><span class="lbl">${c}</span><h3>${n}</h3></a>`).join("");
 $("prev").onclick = () => rail.scrollBy({left: -rail.clientWidth * .7, behavior: "smooth"});
 $("next").onclick = () => rail.scrollBy({left: rail.clientWidth * .7, behavior: "smooth"});
 let dx = null, sx = 0, moved = false;
@@ -513,7 +512,7 @@ let tier = "pro", bill = "year";
 function plans() {
   $("cmp").innerHTML = ROWS.map(([f, a, b]) => `<tr><td>${f}</td><td class="${a ? "yes" : "no"}${tier === "free" ? " on" : ""}"></td><td class="${b ? "yes" : "no"}${tier === "pro" ? " on" : ""}"></td></tr>`).join("");
   $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
-  $("psub").textContent = tier === "free" ? "Everything to film, count and challenge." : bill === "year" ? "a year, first week free. About $3.33 a month." : "a month. Switch to yearly any time.";
+  $("psub").textContent = tier === "free" ? "forever" : bill === "year" ? "a year · first week free" : "a month";
   $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
   $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0;
   [...$("tier").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tier)));
