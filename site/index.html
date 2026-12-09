@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REP · Train & Create</title>
+<meta name="claude:search" content="Website for REP, an iPhone app that turns workout clips into polished videos with an automatic rep counter and graphics, and turns them into challenges for friends. Dark, editorial product site with phone mockups, graphic styles, a challenge scoreboard, free and Pro plans, and links to privacy, terms and support. A fitness app landing page.">
+<meta name="description" content="Film a set. REP counts your reps, adds a clean graphic to your video and turns it into a challenge for your friends.">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=IBM+Plex+Mono:wght@300;400&family=Manrope:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<style>
+.phone{position:relative;aspect-ratio:9/19;border-radius:clamp(26px,3.2vw,40px);overflow:hidden;background:#000;border:1px solid #2a2a2a;box-shadow:0 30px 60px -30px #000}
+.phone img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55))}
+.ov{position:absolute;z-index:1;color:#fff}
+.q{left:8%;bottom:9%}
+.q b{display:block;font:300 clamp(44px,6vw,76px)/.9 "IBM Plex Mono",monospace}
+.q i{display:block;font:400 11px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid #fff;padding-top:7px;margin-top:8px}
+.q i+i{border:0;padding-top:4px;margin-top:0;color:#ddd}
+.ring{right:8%;top:8%;width:30%;aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:300 clamp(11px,1.5vw,19px)/1 "IBM Plex Mono",monospace}
+.bold{left:7%;bottom:7%;font:800 clamp(64px,9vw,120px)/.8 "Archivo",sans-serif}
+.bold small{display:block;font:500 12px/1 "Manrope",sans-serif;margin-top:6px}
+.bar{left:8%;right:8%;bottom:9%;font:400 12px/1 "IBM Plex Mono",monospace}
+.bar div{height:6px;border-radius:9px;background:rgba(255,255,255,.25);margin-top:8px}
+.bar div span{display:block;height:100%;border-radius:9px;background:var(--lime)}
+.tally{left:8%;bottom:9%;display:flex;gap:10px}
+.tally svg{width:clamp(22px,2.6vw,32px);height:auto}
+.badge{left:6%;top:6%;font:500 11px/1 "Manrope",sans-serif;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:99px}
+</style>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="REP home">REP</a>
+    <nav aria-label="Sections"><a href="#how">How it works</a><a href="#styles">Styles</a><a href="#challenges">Challenges</a><a href="#pro">Pro</a><a href="support.html">Support</a></nav>
+    <a class="btn solid" href="#get">Get REP</a>
+  </div>
+</header>
+
+<style>
+.hero{padding-bottom:0}
+.hero h1{font-size:clamp(42px,6.4vw,84px);max-width:13em}
+.hero .lead{margin-top:20px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.fan{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:clamp(12px,2.4vw,32px);align-items:end;margin-top:clamp(40px,6vw,72px);max-width:980px;margin-inline:auto}
+.fan .phone:nth-child(1){transform:translateY(-6%) rotate(-4deg)}
+.fan .phone:nth-child(3){transform:translateY(-6%) rotate(4deg)}
+.fan .phone:nth-child(2){animation:rise 1.2s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.heronote{text-align:center;margin-top:22px}
+@media(max-width:600px){.fan{grid-template-columns:1fr;max-width:300px}.fan .phone:nth-child(1),.fan .phone:nth-child(3){display:none}}
+</style>
+<section class="band hero" id="top">
+  <div class="wrap">
+    <h1>Make your training look as good as it feels.</h1>
+    <p class="lead">Film a set. REP counts your reps, puts a clean graphic on your video and turns it into a challenge for your friends.</p>
+    <div class="ctas"><a class="btn solid" href="#get">Coming soon on iPhone</a><a class="btn line" href="#how">See how it works</a></div>
+    <div class="fan" aria-label="Three REP videos">
+      <div class="phone"><img src="assets/deadhang.jpg" alt="Dead hang from a bar"><div class="ov ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="#d9fa72" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="107" stroke-dashoffset="27"/></svg><b>0:45</b></div></div>
+      <div class="phone"><img src="assets/pushups.jpg" alt="Push-ups"><div class="ov badge">Push-ups</div><div class="ov q"><b>20</b><i>REPS</i><i>PUSH-UPS</i></div></div>
+      <div class="phone"><img src="assets/backsquat.jpg" alt="Back squat"><div class="ov bold">5<small>Back squat · 100 kg</small></div></div>
+    </div>
+    <p class="label heronote">Free on iPhone. Rep counting runs on your phone, not in the cloud.</p>
+  </div>
+</section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:40px}
+.step{background:var(--bg2);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.step h3{font-size:24px}
+.step p{color:var(--soft)}
+.step .n{font:300 15px/1 "IBM Plex Mono",monospace;color:var(--mute)}
+.screen{border-radius:16px;background:var(--bg3);padding:16px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.pick{display:flex;gap:8px}
+.pick span{flex:1;border:1px solid var(--rule);border-radius:999px;text-align:center;padding:10px 4px;font-size:14px}
+.pick span.on{background:var(--cream);color:#101010;border-color:var(--cream)}
+.track{position:relative;height:4px;background:#3a3a3a;border-radius:4px;margin:18px 0 6px}
+.track i{position:absolute;top:-6px;width:2px;height:16px;background:#fff;border-radius:2px}
+.track b{position:absolute;top:-8px;right:-6px;width:20px;height:20px;border-radius:50%;background:#fff}
+.count{display:flex;align-items:baseline;justify-content:space-between}
+.count b{font:300 44px/1 "IBM Plex Mono",monospace}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{border:1px solid var(--rule);border-radius:999px;padding:7px 12px;font-size:13px}
+.chips span.on{background:var(--cream);color:#101010;border-color:var(--cream)}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+</style>
+<section class="band" id="how">
+  <div class="wrap">
+    <h2 style="font-size:clamp(32px,4vw,52px)">Three steps from set to video.</h2>
+    <div class="steps">
+      <article class="step">
+        <span class="n">1</span>
+        <div class="screen"><div class="pick"><span class="on">Record</span><span>From library</span></div><p class="label">Any angle, any gym. Portrait or landscape.</p></div>
+        <h3>Film your set</h3>
+        <p>Record in REP or pick a clip you already have. Choose the exercise in one tap.</p>
+      </article>
+      <article class="step">
+        <span class="n">2</span>
+        <div class="screen">
+          <div class="count"><b>20</b><span class="label">reps · counted for you</span></div>
+          <div class="track" aria-hidden="true"><i style="left:8%"></i><i style="left:15%"></i><i style="left:22%"></i><i style="left:29%"></i><i style="left:36%"></i><i style="left:43%"></i><i style="left:50%"></i><i style="left:57%"></i><i style="left:64%"></i><i style="left:71%"></i><i style="left:78%"></i><i style="left:85%"></i><b></b></div>
+          <p class="label">A tick for every rep. Missed one? Add it where it happened.</p>
+        </div>
+        <h3>REP counts every rep</h3>
+        <p>It follows your movement through the clip, so the counter goes up the moment each rep lands. Timed holds start when you settle.</p>
+      </article>
+      <article class="step">
+        <span class="n">3</span>
+        <div class="screen"><div class="chips"><span class="on">Quiet</span><span>Ring</span><span>Bold</span><span>Bar</span><span>Tally</span></div><p class="label">Drag it anywhere, pinch to resize, pick a colour.</p></div>
+        <h3>Pick a look and publish</h3>
+        <p>Your number, weight and exercise sit on the video like a broadcast graphic. Save it, post it, or send it as a challenge.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<style>
+.styles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(10px,1.6vw,20px);margin-top:40px}
+.styles figure{margin:0}
+.styles figcaption{margin-top:12px;font-size:15px}
+.styles figcaption span{display:block;color:var(--mute);font-size:13px}
+@media(max-width:900px){.styles{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(200px,42%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.styles figure{scroll-snap-align:start}}
+</style>
+<section class="band" id="styles" style="background:var(--bg2)">
+  <div class="wrap">
+    <h2 style="font-size:clamp(32px,4vw,52px)">Graphics that look made, not stuck on.</h2>
+    <p class="lead" style="margin-top:14px">Five styles, drawn into every frame of the video. The number changes exactly when you move, so it reads like a broadcast.</p>
+    <div class="styles">
+      <figure><div class="phone"><img src="assets/rowing.jpg" alt="Rowing"><div class="ov q"><b>4</b><i>REPS</i><i>ROWING</i></div></div><figcaption>Quiet<span>Light numbers and a fine rule</span></figcaption></figure>
+      <figure><div class="phone"><img src="assets/plank.jpg" alt="Plank"><div class="ov ring" style="top:auto;bottom:8%;left:8%;right:auto;width:40%"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2.5"/><circle cx="20" cy="20" r="17" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="107" stroke-dashoffset="40"/></svg><b>1:12</b></div></div><figcaption>Ring<span>A clock that fills as you hold</span></figcaption></figure>
+      <figure><div class="phone"><img src="assets/swings.jpg" alt="Kettlebell swings"><div class="ov bold">15<small>Swings · 24 kg</small></div></div><figcaption>Bold<span>One big number</span><span>Pro</span></figcaption></figure>
+      <figure><div class="phone"><img src="assets/lunges.jpg" alt="Lunges"><div class="ov bar">18 / 24 LUNGES<div><span style="width:75%"></span></div></div></div><figcaption>Bar<span>Progress toward your target</span><span>Pro</span></figcaption></figure>
+      <figure><div class="phone"><img src="assets/pullups.jpg" alt="Pull-ups"><div class="ov tally" aria-label="Seven tally marks"><svg viewBox="0 0 30 40"><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M4 4v32M10 4v32M16 4v32M22 4v32M1 30 27 8"/></g></svg><svg viewBox="0 0 30 40"><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M4 4v32M10 4v32"/></g></svg></div></div><figcaption>Tally<span>Marks, one per rep</span><span>Pro</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<style>
+.ch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:start}
+.loop{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:18px}
+.loop li{display:grid;grid-template-columns:36px 1fr;gap:14px;color:var(--soft)}
+.loop li b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);font:400 14px/1 "IBM Plex Mono",monospace;color:var(--ink)}
+.loop li strong{display:block;color:var(--ink);font-weight:500}
+.board{background:var(--bg2);border-radius:24px;overflow:hidden}
+.board .top{position:relative;height:180px}
+.board .top img{width:100%;height:100%;object-fit:cover}
+.board .top::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,var(--bg2))}
+.board .top div{position:absolute;left:20px;bottom:14px;z-index:1}
+.board .top h3{font-size:30px}
+.board ol{list-style:none;margin:0;padding:8px 20px 20px}
+.board li{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--rule)}
+.board li:last-child{border:0}
+.board li .r{font:400 14px/1 "IBM Plex Mono",monospace;color:var(--mute)}
+.board li .v{font:400 17px/1 "IBM Plex Mono",monospace;white-space:nowrap}
+.board li.me .v{color:var(--lime)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.cards a{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;overflow:hidden;text-decoration:none}
+.cards img{width:100%;height:100%;object-fit:cover}
+.cards span{position:absolute;left:12px;bottom:10px;font-size:15px;z-index:1}
+.cards a::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.7))}
+@media(max-width:860px){.ch{grid-template-columns:1fr}}
+</style>
+<section class="band" id="challenges">
+  <div class="wrap ch">
+    <div>
+      <h2 style="font-size:clamp(32px,4vw,52px)">Send a challenge. See who answers.</h2>
+      <p class="lead" style="margin-top:14px">Every video can become a challenge. Your friends take it on in REP, and everyone's result and video lands on one scoreboard.</p>
+      <ol class="loop">
+        <li><b>1</b><span><strong>Do the set and publish</strong>Pick a level, or make your own challenge with your own rules.</span></li>
+        <li><b>2</b><span><strong>Send it anywhere</strong>Your video and the challenge link go out together, in iMessage, WhatsApp or Instagram.</span></li>
+        <li><b>3</b><span><strong>They take it on</strong>One tap opens the same challenge in REP, ready to film. Sending is free; taking part needs a free account.</span></li>
+        <li><b>4</b><span><strong>Scores come back to you</strong>Results and videos show up on the challenge page. Results are self-reported, so keep it friendly.</span></li>
+      </ol>
+    </div>
+    <div>
+      <div class="board">
+        <div class="top"><img src="assets/muscleup.jpg" alt=""><div><p class="label">Strength · Medium</p><h3>Muscle-ups</h3></div></div>
+        <ol aria-label="Example scoreboard">
+          <li><span class="r">1</span><span>Maya</span><span class="v">8 reps</span></li>
+          <li class="me"><span class="r">2</span><span>You</span><span class="v">6 reps</span></li>
+          <li><span class="r">3</span><span>Alex</span><span class="v">5 reps</span></li>
+          <li><span class="r">4</span><span>Sam</span><span class="v">3 reps</span></li>
+        </ol>
+      </div>
+      <p class="label" style="margin-top:8px">Example scoreboard; names are made up.</p>
+      <div class="cards" aria-label="Some of the 40 challenges">
+        <a href="#get"><img src="assets/ropes.jpg" alt=""><span>Battle ropes</span></a>
+        <a href="#get"><img src="assets/deadhang.jpg" alt=""><span>Dead hang</span></a>
+        <a href="#get"><img src="assets/texture-violet.jpg" alt=""><span>Your own</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,24px);margin-top:40px;max-width:980px}
+.plan{border:1px solid var(--rule);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:18px}
+.plan.pro{background:var(--bg2);border-color:#3a3a3a}
+.plan h3{font-size:30px}
+.plan .price{font:300 34px/1 "IBM Plex Mono",monospace}
+.plan .price small{font:400 14px/1.4 "Manrope",sans-serif;color:var(--mute);display:block;margin-top:8px}
+.plan ul{list-style:none;padding:0;margin:0;display:grid;gap:10px;color:var(--soft)}
+.plan li{display:grid;grid-template-columns:20px 1fr;gap:10px}
+.plan li::before{content:"";width:12px;height:7px;border-left:1.5px solid var(--lime);border-bottom:1.5px solid var(--lime);transform:rotate(-45deg) translate(2px,6px)}
+@media(max-width:700px){.plans{grid-template-columns:1fr}}
+</style>
+<section class="band" id="pro" style="background:var(--bg2)">
+  <div class="wrap">
+    <h2 style="font-size:clamp(32px,4vw,52px)">Free to make. Pro to make it yours.</h2>
+    <div class="plans">
+      <div class="plan">
+        <h3>Free</h3>
+        <p class="price">$0<small>Everything you need to film, count and challenge.</small></p>
+        <ul><li>Rep and hold counting</li><li>Quiet and Ring styles, every colour</li><li>Send and take on challenges, with the scoreboard</li><li>Videos carry a small REP mark</li></ul>
+      </div>
+      <div class="plan pro">
+        <h3>REP Pro</h3>
+        <p class="price">$39.99<small>a year, with the first week free. Or $6.99 a month.</small></p>
+        <ul><li>No REP mark on your videos</li><li>Every style: Bold, Bar and Tally</li><li>Save your looks as templates</li><li>Everything in Free</li></ul>
+      </div>
+    </div>
+    <p class="label" style="margin-top:14px">Planned prices in US dollars; local prices follow the App Store. Cancel anytime in your Apple ID settings.</p>
+  </div>
+</section>
+
+<style>
+.trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:32px}
+.trust h3{font-size:22px;margin-bottom:8px}
+.trust p{color:var(--soft)}
+@media(max-width:760px){.trust{grid-template-columns:1fr}}
+</style>
+<section class="band">
+  <div class="wrap">
+    <h2 style="font-size:clamp(32px,4vw,52px)">Your training stays yours.</h2>
+    <div class="trust">
+      <div><h3>Made on your phone</h3><p>Counting and video making happen on your iPhone. Clips you don't share never leave it.</p></div>
+      <div><h3>Shared only with the challenge</h3><p>A challenge video is seen only by the people taking part. Report or block anyone in a tap.</p></div>
+      <div><h3>No ads, no tracking</h3><p>No health data, contacts or location. Delete your account and data from the app anytime.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.cta{position:relative;overflow:hidden;border-radius:clamp(24px,3vw,40px);min-height:360px;display:grid;align-content:end;padding:clamp(24px,5vw,56px)}
+.cta img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cta>*{position:relative}
+.cta h2{font-size:clamp(36px,5vw,64px);max-width:11em}
+.cta p{margin-top:12px;color:var(--soft)}
+.cta .btn{margin-top:24px;justify-self:start}
+</style>
+<section class="band" id="get">
+  <div class="wrap">
+    <div class="cta">
+      <img src="assets/texture-ember.jpg" alt="">
+      <h2>Your next set is your first video.</h2>
+      <p>REP is coming to the App Store for iPhone. It's in testing now.</p>
+      <a class="btn solid" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Ask to join the beta</a>
+      <p class="label">Or write to ob@olivierboulais.ca</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap">
+    <a class="mark" href="#top">REP</a>
+    <nav aria-label="Footer"><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="mailto:ob@olivierboulais.ca">Contact</a></nav>
+    <small>© 2026 REP</small>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,50 @@
+/* VOICE   occasion: a premium athletic brand, quiet and confident
+   IDEA    the app itself: phones showing finished REP videos, the same dark studio and counters
+   PICTURE three phones fanned out, each a real REP video frame with its graphic
+   COLOUR  #101010 ground, white ink, grey #A1A1A1, lime #D9FA72 only for what matters
+   TYPE    Manrope light for headlines (as in the app), Manrope for text, Archivo 800 wordmark, IBM Plex Mono for counts
+   LAYOUT  laptop: headline across the top, phones beneath at full width; phone: headline, one phone, buttons */
+:root{color-scheme:dark;--bg:#101010;--bg2:#1a1a1a;--bg3:#242424;--ink:#fff;--soft:#d6d6d6;--mute:#a1a1a1;--rule:#303030;--lime:#d9fa72;--cream:#edebe6}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Manrope",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-weight:300;line-height:1.05;letter-spacing:0;text-wrap:balance;margin:0}
+p{margin:0}
+.band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.mark{font:800 22px/1 "Archivo",sans-serif;text-decoration:none}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;text-decoration:none;font-size:16px;font-weight:500;white-space:nowrap}
+.btn.solid{background:var(--cream);color:#101010}
+.btn.line{border:1px solid var(--rule);color:var(--ink)}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--soft);max-width:36em}
+.label{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Navigation */
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #1f1f1f}
+.nav .wrap{display:flex;align-items:center;gap:24px;min-height:64px;padding-inline:max(5vw,16px)}
+.nav nav{display:flex;gap:22px;margin-left:auto;font-size:15px;color:var(--soft)}
+.nav nav a{text-decoration:none}
+.nav nav a:hover{color:var(--ink)}
+.nav .btn{min-height:40px;padding:0 18px;font-size:14px}
+@media(max-width:760px){.nav nav{display:none}.nav .btn{margin-left:auto}}
+
+/* Footer */
+.foot{border-top:1px solid #1f1f1f}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:center}
+.foot nav{display:flex;flex-wrap:wrap;gap:14px 24px;font-size:15px;color:var(--soft)}
+.foot nav a{text-decoration:none}
+.foot small{color:var(--mute);font-size:13px;margin-left:auto}
+@media(max-width:600px){.foot small{margin-left:0;width:100%}}
+
+/* Long reading pages (privacy, terms, support) */
+.doc{max-width:720px;margin:0 auto}
+.doc h1{font-size:clamp(36px,5vw,52px);margin-bottom:12px}
+.doc h2{font-size:24px;margin:40px 0 10px}
+.doc p,.doc li{color:var(--soft);font-size:17px}
+.doc p+p{margin-top:14px}
+.doc .meta{color:var(--mute);font-size:14px;margin-bottom:28px}

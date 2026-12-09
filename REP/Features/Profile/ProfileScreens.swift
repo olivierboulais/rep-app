@@ -635,7 +635,7 @@ enum Legal {
 
     REP is a tool for turning your training clips into videos with your numbers on them.
 
-    Your content. Your clips and videos stay yours. REP processes them on your phone and doesn't upload them.
+    Your content. Your clips and videos stay yours. REP makes them on your phone and uploads only the videos you send in a challenge.
 
     Using REP. Use REP for lawful purposes. Only film and share people who agreed to it. Don't use REP to mislead anyone about a result.
 
