@@ -142,13 +142,13 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .v2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
 .v2::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.55))}
 .v2 .sel{position:absolute;left:8%;bottom:10%;z-index:2;padding:10px 12px;border:1px dashed rgba(255,255,255,.7);transition:all .4s cubic-bezier(.2,.8,.2,1)}
-.v2 .sel i{position:absolute;width:8px;height:8px;background:#fff;border-radius:2px}
-.v2 .sel i:nth-child(1){left:-4px;top:-4px}.v2 .sel i:nth-child(2){right:-4px;top:-4px}.v2 .sel i:nth-child(3){left:-4px;bottom:-4px}.v2 .sel i:nth-child(4){right:-4px;bottom:-4px}
-.v2 .g{color:var(--c2,#f4f4f2);transition:color .4s}
+.v2 .sel .h{position:absolute;width:8px;height:8px;background:#fff;border-radius:2px}
+.v2 .sel .h1{left:-4px;top:-4px}.v2 .sel .h2{right:-4px;top:-4px}.v2 .sel .h3{left:-4px;bottom:-4px}.v2 .sel .h4{right:-4px;bottom:-4px}
+.v2 .g{color:#f4f4f2;position:relative}
 .v2 .g .q b{display:block;font:300 46px/.9 "IBM Plex Mono",monospace}
 .v2 .g .q i{display:block;font:400 9px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid currentColor;padding-top:6px;margin-top:6px;width:80px}
 .v2 .g .b{font:800 84px/.8 "Archivo",sans-serif}
-.v2 .g .bar{width:170px;font:400 11px/1 "IBM Plex Mono",monospace}
+.v2 .g .bar{width:150px;font:400 11px/1 "IBM Plex Mono",monospace}
 .v2 .g .bar div{height:6px;border-radius:9px;background:rgba(255,255,255,.25);margin-top:8px}
 .v2 .g .bar div span{display:block;height:100%;width:70%;border-radius:9px;background:currentColor}
 .v2 .styles{position:absolute;left:12px;right:12px;top:12px;z-index:2;display:flex;gap:5px;flex-wrap:wrap}
@@ -173,11 +173,11 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 <section class="wrap" aria-label="What REP does">
   <div class="grid3">
     <article>
-      <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
+      <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="22 78 362 240" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
       <span class="lbl"><span>/01</span></span><h3>Counts every rep</h3><p>Tracks your body. Counts each rep as it lands.</p>
     </article>
     <article>
-      <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><i></i><i></i><i></i><i></i><div class="g" id="vg"></div></div></div>
+      <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><span class="h h1"></span><span class="h h2"></span><span class="h h3"></span><span class="h h4"></span><div class="g" id="vg"></div></div></div>
       <span class="lbl"><span>/02</span></span><h3>Draws the graphics</h3><p>Five styles, timed to every rep.</p>
     </article>
     <article>
@@ -457,43 +457,47 @@ else {
     else { list = START.slice(); step = 0; board.innerHTML = ""; paint(); }
   }, 2600);
 }
-// /01 pose: a push-up, its joints tracked, the rhythm traced beneath
+// /01 pose: a push-up with its joints tracked, the rhythm traced beneath
 const pose = $("pose"), pc = $("pc");
-const hist = []; let pcount = 0, lastU = 0, pt0 = performance.now(), peaks = [];
+const hist = []; let pcount = 0, lastU = 0, peaks = [];
+const pt0 = performance.now();
 function poseFrame(now) {
-  const T = 1.5, u = still ? 0.5 : (1 - Math.cos(2 * Math.PI * ((now - pt0) / 1000) / T)) / 2;
-  const W = [128, 218], A = [328, 218], S = [142, 136 + 46 * u];
-  const L = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
-  const H = L(S, A, .5), K = L(S, A, .75), N = [S[0] - 24, S[1] - 10 - 4 * u];
-  const E = [(S[0] + W[0]) / 2 + 6 + 30 * u, (S[1] + W[1]) / 2 + 4 * u];
-  hist.push(S[1]); if (hist.length > 120) hist.shift();
-  if (!still && lastU > .5 && u <= .5 && u < lastU) { pcount = pcount >= 20 ? 1 : pcount + 1; pc.textContent = pcount; peaks.push(0); }
-  peaks = peaks.map(x => x + 1).filter(x => x < 120); lastU = u;
-  const bones = [[N, S], [S, E], [E, W], [S, H], [H, K], [K, A]];
-  const wave = hist.map((y, i) => `${30 + i * 2.85},${250 + (y - 136) * 1.1}`).join(" ");
+  const T = 1.6, u = still ? .55 : (1 - Math.cos(2 * Math.PI * ((now - pt0) / 1000) / T)) / 2;
+  const W = [112, 206], A = [352, 206], S = [122, 122 + 60 * u];
+  const dirx = A[0] - S[0], diry = A[1] - S[1], len = Math.hypot(dirx, diry), ux = dirx / len, uy = diry / len;
+  const P = k => [S[0] + dirx * k, S[1] + diry * k];
+  const H = P(.5), K = P(.76), C = [S[0] - ux * 30, S[1] - uy * 30 - 6];
+  // elbow by two-bone IK, bending toward the feet
+  const a = 43, dx = W[0] - S[0], dy = W[1] - S[1], d = Math.min(2 * a - .1, Math.hypot(dx, dy)), h = Math.sqrt(a * a - (d / 2) ** 2);
+  const mx = S[0] + dx / 2, my = S[1] + dy / 2, nx = -dy / Math.hypot(dx, dy), ny = dx / Math.hypot(dx, dy);
+  const E = [mx - nx * h, my - ny * h];
+  hist.push(S[1]); if (hist.length > 110) hist.shift();
+  if (!still && lastU > .55 && u <= .55 && u < lastU) { pcount = pcount >= 20 ? 1 : pcount + 1; pc.textContent = pcount; peaks.push(0); }
+  peaks = peaks.map(x => x + 1).filter(x => x < 110); lastU = u;
+  const ln = (p, q, w) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#f4f4f2" stroke-width="${w}" stroke-linecap="round"/>`;
+  const X = i => 28 + i * 3.15, Y = y => 262 + (y - 122) * .42;
   pose.innerHTML =
-    `<g stroke="#232323">${[60, 110, 160, 210].map(y => `<line x1="20" x2="380" y1="${y}" y2="${y}"/>`).join("")}</g>` +
-    `<line x1="20" x2="380" y1="226" y2="226" stroke="#333"/>` +
-    bones.map(([p, q]) => `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#f4f4f2" stroke-width="3" stroke-linecap="round"/>`).join("") +
-    [N, S, E, W, H, K, A].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#0c0c0c" stroke="#d9fa72" stroke-width="2"/>`).join("") +
-    `<polyline points="${wave}" fill="none" stroke="#d9fa72" stroke-width="2"/>` +
-    peaks.map(x => `<line x1="${30 + (hist.length - 1 - x) * 2.85}" x2="${30 + (hist.length - 1 - x) * 2.85}" y1="300" y2="316" stroke="#d9fa72" stroke-width="2"/>`).join("") +
-    `<text x="20" y="330" fill="#8a8a8a" font-family="IBM Plex Mono, monospace" font-size="11">shoulder height · one tick per rep</text>`;
+    `<line x1="40" x2="380" y1="214" y2="214" stroke="#333" stroke-width="2"/>` +
+    ln(S, H, 9) + ln(H, K, 8) + ln(K, A, 6) + ln(S, E, 6) + ln(E, W, 5) +
+    `<circle cx="${C[0]}" cy="${C[1]}" r="13" fill="#f4f4f2"/>` +
+    [S, E, W, H, K, A].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#d9fa72"/>`).join("") +
+    `<line x1="28" x2="376" y1="${Y(152)}" y2="${Y(152)}" stroke="#262626"/>` +
+    `<polyline points="${hist.map((y, i) => `${X(i)},${Y(y)}`).join(" ")}" fill="none" stroke="#d9fa72" stroke-width="2" stroke-linejoin="round"/>` +
+    peaks.map(x => `<line x1="${X(hist.length - 1 - x)}" x2="${X(hist.length - 1 - x)}" y1="296" y2="310" stroke="#d9fa72" stroke-width="2"/>`).join("");
   if (!still) requestAnimationFrame(poseFrame);
 }
-if (still) { pc.textContent = "12"; } 
+if (still) pc.textContent = "12";
 requestAnimationFrame(poseFrame);
 
 // /02 graphics: cycle styles and colours inside the editor's selection box
-const vs = $("vs"), vg = $("vg"), V2 = ["Quiet", "Ring", "Bold", "Bar", "Tally"], C2 = ["#f4f4f2", "#d9fa72", "#d2a26f", "#8fa3c8", "#f4f4f2"];
+const vs = $("vs"), vg = $("vg"), V2 = ["Quiet", "Ring", "Bold", "Bar", "Tally"];
 vs.innerHTML = V2.map(v => `<span>${v}</span>`).join("");
 let vi = 0;
 function v2() {
   const s = V2[vi];
   [...vs.children].forEach((x, i) => x.classList.toggle("on", i === vi));
-  document.querySelector(".v2").style.setProperty("--c2", C2[vi]);
   vg.innerHTML = s === "Quiet" ? `<div class="q"><b>15</b><i>SWINGS · 24 KG</i></div>`
-    : s === "Ring" ? `<svg width="92" height="92" viewBox="0 0 40 40" style="transform:rotate(-90deg)"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2.4"/><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="30"/></svg><b style="position:absolute;inset:0;display:grid;place-items:center;font:300 26px/1 IBM Plex Mono,monospace">15</b>`
+    : s === "Ring" ? `<div style="position:relative;width:88px;height:88px"><svg width="88" height="88" viewBox="0 0 40 40" style="transform:rotate(-90deg)"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2.4"/><circle cx="20" cy="20" r="17" fill="none" stroke="#d9fa72" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="27"/></svg><b style="position:absolute;inset:0;display:grid;place-items:center;font:300 26px/1 'IBM Plex Mono',monospace">15</b></div>`
     : s === "Bold" ? `<div class="b">15</div>`
     : s === "Bar" ? `<div class="bar">15 / 20 SWINGS<div><span></span></div></div>`
     : `<svg width="96" height="44" viewBox="0 0 76 44"><g stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 4v36M13 4v36M21 4v36M29 4v36M1 34 33 10M45 4v36M53 4v36"/></g></svg>`;
