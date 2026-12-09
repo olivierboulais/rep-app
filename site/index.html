@@ -4,232 +4,373 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>REP · Train & Create</title>
-<meta name="claude:search" content="Website for REP, an iPhone app that counts your reps, adds broadcast-style graphics to workout videos and turns them into challenges for friends. A clean dark landing page with a full-bleed motion-blur photo, huge uppercase headlines, staggered photo cards, white feature cards with round arrow buttons, a scoreboard, plans and a big closing call to action. Fitness app landing page.">
+<meta name="claude:search" content="Website for REP, an iPhone app that counts your reps, adds broadcast-style graphics to workout videos and turns them into challenges. A Swiss-style dark landing page with light characterful type, thin rules and a live interactive demo: a phone counting reps on a scrubbable timeline with switchable exercises, graphic styles and colours, a draggable row of challenges, a live-updating scoreboard, plans and a footer. Fitness app landing page.">
 <meta name="description" content="Film a set. REP counts your reps, adds clean graphics to your video and turns it into a challenge for your friends.">
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;800&family=IBM+Plex+Mono:wght@300;400&family=Manrope:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Inter:wght@400;500&family=IBM+Plex+Mono:wght@300;400&family=Archivo:wght@800&display=swap" rel="stylesheet">
 <style>
-/* Shared on this page: big uppercase display type, pills and round arrows, as in the reference */
-.disp{font:600 clamp(40px,7.4vw,112px)/.92 "Archivo",sans-serif;text-transform:uppercase;letter-spacing:0;margin:0}
-.disp>span{display:block}
-.title{font:600 clamp(30px,4.2vw,56px)/.98 "Archivo",sans-serif;text-transform:uppercase;letter-spacing:0;margin:0}
-.title .ar{color:var(--lime);font-weight:500}
-.pill{display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:0 6px 0 20px;border-radius:999px;background:var(--cream);color:#101010;text-decoration:none;font-size:15px;font-weight:500;white-space:nowrap}
-.pill.ghost{background:rgba(255,255,255,.12);color:#fff;padding-right:20px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.go{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#101010;color:var(--lime);flex:none}
-.go svg{width:16px;height:16px}
-.go.lime{background:var(--lime);color:#101010}
-.go.line{background:none;border:1px solid var(--rule);color:var(--ink)}
-.small{font-size:13px;line-height:1.35;color:var(--soft)}
+/* VOICE   occasion, but calm: a Swiss studio presenting one product with care
+   IDEA    the app's own editor, running: a phone that counts a set while you watch, set in a black Swiss grid
+   PICTURE the live phone demo (counter, timeline, styles, colours) beside a light, oversized headline
+   COLOUR  #0c0c0c ground, white ink, grey #8a8a8a, hairlines #262626, lime #d9fa72 only on the live parts
+   TYPE    Space Grotesk 300 for display, Inter for text, IBM Plex Mono for counts and /01 labels
+   LAYOUT  laptop: 7/5 grid, headline left, phone right, ruled rows beneath; phone: headline, phone, controls */
+:root{color-scheme:dark;--bg:#0c0c0c;--bg2:#151515;--ink:#f4f4f2;--soft:#c9c9c6;--mute:#8a8a8a;--rule:#262626;--lime:#d9fa72;--g:#f4f4f2}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02;letter-spacing:0;text-wrap:balance}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.lbl{font:400 12px/1.3 "IBM Plex Mono",monospace;color:var(--mute)}
+.lbl b{color:var(--lime);font-weight:400}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.box{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font:500 13px/1 "Inter",sans-serif;text-transform:uppercase;white-space:nowrap;transition:background .2s,color .2s}
+.box:hover{background:var(--ink);color:#0c0c0c}
+.txt{text-decoration:underline;text-underline-offset:5px;font-size:15px}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.hero{position:relative;min-height:min(100svh,880px);display:grid;grid-template-rows:auto 1fr auto;color:#fff;overflow:hidden;isolation:isolate}
-.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:35% 45%;z-index:-2}
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(8,8,8,.55),rgba(8,8,8,.1) 35%,rgba(8,8,8,.25) 65%,#101010)}
-.hbar{display:flex;align-items:center;gap:10px;padding:18px max(4vw,16px)}
-.hbar .mark{display:inline-grid;place-items:center;height:44px;padding:0 18px;border-radius:999px;background:var(--cream);color:#101010;font-size:18px}
-.hbar nav{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.hbar nav a{padding:10px 14px;border-radius:999px;text-decoration:none;font-size:14px}
-.hbar nav a:hover{background:rgba(255,255,255,.14)}
-.hbar .pill{margin-left:auto}
-.hmid{align-self:center;padding:0 max(4vw,16px)}
-.hmid .disp{font-size:clamp(40px,6.6vw,104px)}
-.hmid .l2{display:flex;align-items:center;gap:.25em;padding-left:clamp(24px,12vw,200px)}
-.hmid .l3{padding-left:clamp(48px,24vw,400px)}
-.hmid .l2 img{width:.82em;height:.82em;border-radius:.2em}
-.hrow{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:center;justify-content:space-between;margin-top:clamp(20px,3vw,36px)}
-.hrow .ctas{display:flex;flex-wrap:wrap;gap:10px}
-.hbot{display:flex;justify-content:space-between;align-items:end;gap:16px;padding:0 max(4vw,16px) clamp(20px,3vw,36px)}
-.glass{display:flex;gap:12px;align-items:center;padding:8px 16px 8px 8px;border-radius:20px;background:rgba(16,16,16,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1)}
-.glass .thumb{position:relative;width:64px;height:84px;border-radius:12px;overflow:hidden;flex:none}
-.glass .thumb img{width:100%;height:100%;object-fit:cover}
-.glass .thumb b{position:absolute;left:7px;bottom:5px;font:300 22px/1 "IBM Plex Mono",monospace}
-.strip{display:flex;gap:8px}
-.strip div{width:72px;height:96px;border-radius:14px;overflow:hidden}
-.strip img{width:100%;height:100%;object-fit:cover}
-@media(max-width:760px){.hbar nav{display:none}.strip{display:none}.hmid .l2 img{display:none}.hbar .pill{display:none}}
+.top{position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
+.top .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:60px;gap:16px}
+.logo{font:800 20px/1 "Archivo",sans-serif;text-decoration:none}
+.logo sup{font:400 10px/1 "IBM Plex Mono",monospace;color:var(--mute);margin-left:2px}
+.top nav{display:flex;gap:26px;font-size:14px;color:var(--soft)}
+.top nav a{text-decoration:none}
+.top nav a:hover{color:var(--ink)}
+.top .box{justify-self:end;min-height:38px;padding:0 16px;font-size:12px}
+@media(max-width:820px){.top .wrap{grid-template-columns:1fr auto}.top nav{display:none}}
 </style>
-<header class="hero" id="top">
-  <img src="assets/hero-sled.jpg" alt="Athlete driving a sled across the gym, motion blurred">
-  <div class="hbar">
-    <a class="mark" href="#top" aria-label="REP home">REP</a>
-    <nav aria-label="Sections"><a href="#how">How it works</a><a href="#challenges">Challenges</a><a href="#pro">Pro</a><a href="support.html">Support</a></nav>
-    <a class="pill" href="#get">Join the beta <span class="go"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
-  </div>
-  <div class="hmid">
-    <h1 class="disp"><span>Train. Create.</span><span class="l2">Publish. <img src="assets/icon.png" alt=""></span><span class="l3">Challenge.</span></h1>
-    <div class="hrow">
-      <p class="small" style="max-width:22em;font-size:15px">Film a set. REP counts your reps, puts a clean graphic on the video and turns it into a challenge.</p>
-      <div class="ctas">
-        <a class="pill" href="#get">Coming soon on iPhone <span class="go"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></a>
-        <a class="pill ghost" href="#how">See how it works</a>
-      </div>
-    </div>
-  </div>
-  <div class="hbot">
-    <div class="glass"><div class="thumb"><img src="assets/pushups.jpg" alt=""><b>20</b></div><p class="small"><strong style="color:#fff;font-weight:500">20 reps, counted</strong><br>on your phone, as you move</p></div>
-    <div class="strip" aria-label="Videos made with REP"><div><img src="assets/rowing.jpg" alt=""></div><div><img src="assets/swings.jpg" alt=""></div><div><img src="assets/jumprope.jpg" alt=""></div></div>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#top">REP<sup>®</sup></a>
+    <nav aria-label="Sections"><a href="#demo">Product</a><a href="#challenges">Challenges</a><a href="#pro">Pro</a><a href="support.html">Support</a></nav>
+    <a class="box" href="#get">Join the beta</a>
   </div>
 </header>
 
 <style>
-.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:end}
-.head p{color:var(--soft);font-size:clamp(17px,1.6vw,21px);justify-self:end;max-width:24em;text-align:right}
-.eyebrow{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:28px}
-.stag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,24px);margin-top:clamp(40px,5vw,64px);align-items:start}
-.stag article:nth-child(2){margin-top:72px}
-.stag article:nth-child(3){margin-top:24px}
-.stag article:nth-child(4){margin-top:110px}
-.card{position:relative;aspect-ratio:3/4;border-radius:22px;overflow:hidden;background:var(--bg2)}
-.card img{width:100%;height:100%;object-fit:cover}
-.card .tag{position:absolute;left:12px;top:12px;font-size:12px;padding:6px 10px;border-radius:99px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.card .num{position:absolute;left:14px;bottom:12px;font:300 clamp(36px,4vw,56px)/1 "IBM Plex Mono",monospace}
-.card .num small{display:block;font:400 10px/1 "IBM Plex Mono",monospace;border-top:1.5px solid #fff;padding-top:6px;margin-top:6px}
-.card .big{position:absolute;left:12px;bottom:8px;font:800 clamp(56px,7vw,96px)/.8 "Archivo",sans-serif}
-.cap{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-top:14px}
-.cap h3{font:500 15px/1.25 "Archivo",sans-serif;text-transform:uppercase}
-.cap p{color:var(--mute);font-size:14px;margin-top:4px}
-@media(max-width:860px){.head{grid-template-columns:1fr}.head p{justify-self:start;text-align:left}.stag{grid-template-columns:repeat(2,minmax(0,1fr))}.stag article:nth-child(n){margin-top:0}.stag article:nth-child(even){margin-top:40px}}
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);padding-block:clamp(36px,6vw,88px) clamp(28px,4vw,56px);align-items:stretch}
+.hero h1{font-size:clamp(44px,6.6vw,104px);line-height:.98}
+.hero .left{display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+.hero .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hero .sub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end}
+.hero .sub p{color:var(--soft);font-size:16px;max-width:24em}
+.hero .ctas{display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-self:end}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.hero .sub{grid-template-columns:1fr}.hero .ctas{justify-self:start}}
+.demo{display:grid;gap:14px;justify-items:center}
+.ph{position:relative;width:min(100%,340px);aspect-ratio:9/18.5;border-radius:44px;overflow:hidden;background:#000;border:1px solid #2c2c2c;box-shadow:0 40px 80px -40px #000,inset 0 0 0 6px #000}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.ph img.beat{transform:scale(1.045)}
+.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 22%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
+.ph .notch{position:absolute;top:12px;left:50%;width:92px;height:26px;margin-left:-46px;border-radius:20px;background:#000;z-index:3}
+.ph .tag{position:absolute;top:50px;left:18px;z-index:2;font:500 11px/1 "Inter",sans-serif;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:99px}
+.gfx{position:absolute;z-index:2;color:var(--g);left:22px;bottom:30px;right:22px}
+.gq b{display:block;font:300 72px/.9 "IBM Plex Mono",monospace}
+.gq i{display:block;font:400 11px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid var(--g);padding-top:8px;margin-top:10px;width:110px}
+.gq i+i{border:0;padding-top:4px;margin-top:0;opacity:.8}
+.gr{width:128px;height:128px;position:relative}
+.gr svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gr b{position:absolute;inset:0;display:grid;place-items:center;font:300 38px/1 "IBM Plex Mono",monospace}
+.gb{font:800 140px/.78 "Archivo",sans-serif}
+.gb small{display:block;font:500 12px/1 "Inter",sans-serif;margin-top:10px}
+.gbar span{font:400 13px/1 "IBM Plex Mono",monospace}
+.gbar div{height:7px;border-radius:9px;background:rgba(255,255,255,.22);margin-top:10px;overflow:hidden}
+.gbar div i{display:block;height:100%;background:var(--g);border-radius:9px;transition:width .3s}
+.gt{display:flex;gap:12px;flex-wrap:wrap}
+.gt svg{width:34px;height:44px}
+.scrub{width:min(100%,340px);display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center}
+.play{width:40px;height:40px;border-radius:50%;border:1px solid var(--rule);background:none;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.track{position:relative;height:40px;cursor:pointer;touch-action:none}
+.track::before{content:"";position:absolute;left:0;right:0;top:19px;height:2px;background:#333;border-radius:2px}
+.track .tk{position:absolute;top:12px;width:2px;height:16px;margin-left:-1px;background:#555;border-radius:2px;transition:background .2s}
+.track .tk.on{background:var(--lime)}
+.track .head{position:absolute;top:10px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--ink)}
+.ctrl{width:min(100%,340px);display:grid;gap:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--rule);background:none;color:var(--ink);font:400 13px/1 "Inter",sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:#0c0c0c;border-color:var(--ink)}
+.sw{width:26px;height:26px;border-radius:50%;border:1px solid #444;cursor:pointer;padding:0}
+.sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
 </style>
-<section class="band" id="how">
-  <div class="wrap">
-    <div class="eyebrow"><span>How it works</span><span>About a minute, start to finish</span></div>
-    <div class="head">
-      <h2 class="title">From one set <br><span class="ar">→</span> to a video</h2>
-      <p>No editing timeline. Film, let REP count, pick a look, publish.</p>
+<main id="top">
+<section class="wrap hero" aria-labelledby="h1">
+  <div class="left">
+    <div class="meta"><span class="lbl">/ REP for iPhone</span><span class="lbl">Train · Create · Publish · Challenge</span></div>
+    <h1 id="h1">Make your training look as good as it feels.</h1>
+    <div class="sub">
+      <p>Film a set. REP counts every rep as it happens, draws a clean graphic into the video and turns it into a challenge for your friends.</p>
+      <div class="ctas"><a class="box" href="#get">Join the beta</a><a class="txt" href="#demo">Try the demo</a></div>
     </div>
-    <div class="stag">
-      <article><div class="card"><img src="assets/boxjumps.jpg" alt="Box jump"><span class="tag">Record</span></div><div class="cap"><div><h3>Film your set</h3><p>Record, or pick a clip you have.</p></div></div></article>
-      <article><div class="card"><img src="assets/pushups.jpg" alt="Push-ups"><div class="num">20<small>REPS</small></div></div><div class="cap"><div><h3>REP counts</h3><p>Every rep, right when it lands.</p></div></div></article>
-      <article><div class="card"><img src="assets/swings.jpg" alt="Kettlebell swings"><div class="big">15</div></div><div class="cap"><div><h3>Pick a look</h3><p>Five styles. Drag, pinch, colour.</p></div></div></article>
-      <article><div class="card"><img src="assets/bike.jpg" alt="Air bike sprint"><span class="tag">Published</span></div><div class="cap"><div><h3>Publish</h3><p>Save, post, or send as a challenge.</p></div></div></article>
+  </div>
+  <div class="demo" id="demo" aria-label="Live demo of REP's rep counter">
+    <div class="ph"><div class="notch"></div><img id="dimg" src="assets/pushups.jpg" alt="Push-ups"><span class="tag" id="dtag">Push-ups</span><div class="gfx" id="gfx"></div></div>
+    <div class="scrub">
+      <button class="play" id="play" aria-label="Pause"></button>
+      <div class="track" id="track" role="slider" tabindex="0" aria-label="Video time" aria-valuemin="0" aria-valuemax="12"><div class="head" id="head"></div></div>
+      <span class="lbl mono" id="tm">0:00</span>
+    </div>
+    <div class="ctrl">
+      <div class="row" id="ex" aria-label="Exercise"></div>
+      <div class="row" id="st" aria-label="Graphic style"></div>
+      <div class="row" id="co" aria-label="Colour"></div>
+    </div>
+    <p class="lbl">Drag the timeline. Tap a style. This is how REP works.</p>
+  </div>
+</section>
+
+<style>
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.grid3 article{padding:28px 28px 36px 0;display:grid;gap:14px;align-content:start}
+.grid3 article+article{border-left:1px solid var(--rule);padding-left:28px}
+.grid3 h3{font-size:clamp(26px,2.6vw,36px)}
+.grid3 p{color:var(--soft);font-size:15px;max-width:30em}
+.grid3 .lbl{display:flex;justify-content:space-between}
+@media(max-width:860px){.grid3{grid-template-columns:1fr}.grid3 article+article{border-left:0;border-top:1px solid var(--rule);padding-left:0}}
+</style>
+<section class="wrap" aria-label="What REP does">
+  <div class="grid3">
+    <article><span class="lbl"><span>/01</span><span>On your phone</span></span><h3>Counts every rep</h3><p>REP follows your body through the clip and finds the rhythm of your set, so the number goes up the moment each rep lands. Holds start when you settle.</p></article>
+    <article><span class="lbl"><span>/02</span><span>Five styles</span></span><h3>Draws the graphics</h3><p>Your count, weight and exercise sit in the video like a broadcast graphic. Drag it anywhere, pinch to size, pick a colour.</p></article>
+    <article><span class="lbl"><span>/03</span><span>Any chat</span></span><h3>Starts a challenge</h3><p>Send your video with a challenge. Friends take it on in REP, and every result lands on one scoreboard.</p></article>
+  </div>
+</section>
+
+<style>
+.rail-head{display:flex;justify-content:space-between;align-items:end;gap:16px;padding-top:clamp(64px,8vw,120px)}
+.rail-head h2{font-size:clamp(34px,4vw,56px)}
+.rail-nav{display:flex;gap:8px;align-items:center}
+.rail-nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--rule);background:none;color:var(--ink);cursor:pointer;font-size:16px}
+.rail{display:flex;gap:clamp(12px,1.6vw,20px);overflow-x:auto;scroll-snap-type:x mandatory;padding:36px max(4vw,16px) 12px;margin-top:8px;scrollbar-width:none;cursor:grab;align-items:flex-start}
+.rail::-webkit-scrollbar{display:none}
+.rail.drag{cursor:grabbing;scroll-snap-type:none}
+.rail a{flex:none;width:clamp(200px,22vw,300px);scroll-snap-align:start;text-decoration:none;user-select:none;-webkit-user-drag:none}
+.rail a:nth-child(3n+2){margin-top:56px}
+.rail a:nth-child(3n){margin-top:22px}
+.rail .im{aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--bg2)}
+.rail img{width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.rail a:hover img{transform:scale(1.05)}
+.rail .lbl{display:block;margin-top:12px}
+.rail h3{font-size:20px;font-weight:400;margin-top:4px}
+</style>
+<section aria-labelledby="ch-h" id="challenges">
+  <div class="wrap rail-head">
+    <div><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick a level. Or make your own.</h2></div>
+    <div class="rail-nav"><span class="lbl">40+</span><button id="prev" aria-label="Previous challenges">←</button><button id="next" aria-label="Next challenges">→</button></div>
+  </div>
+  <div class="rail" id="rail"></div>
+</section>
+
+<style>
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);padding-block:clamp(72px,9vw,140px);align-items:center}
+.duo h2{font-size:clamp(34px,4vw,56px)}
+.duo .txt-col p{color:var(--soft);margin-top:18px;max-width:28em}
+.steps{list-style:none;padding:0;margin:28px 0 0;border-top:1px solid var(--rule)}
+.steps li{display:grid;grid-template-columns:48px 1fr;padding:14px 0;border-bottom:1px solid var(--rule);font-size:15px;color:var(--soft)}
+.board{border:1px solid var(--rule);border-radius:20px;padding:6px 22px 14px;background:var(--bg2)}
+.board header{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--rule)}
+.board ol{list-style:none;margin:0;padding:0;position:relative;min-height:290px}
+.board li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;height:58px;border-bottom:1px solid var(--rule);transition:background .8s}
+.board li:last-child{border:0}
+.board li .n{font:400 20px/1 "Space Grotesk",sans-serif}
+.board li .v{font:300 22px/1 "IBM Plex Mono",monospace;white-space:nowrap}
+.board li.new{background:color-mix(in srgb,var(--lime) 12%,transparent)}
+.board li.me .v{color:var(--lime)}
+.board .foot{display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--rule)}
+@media(max-width:860px){.duo{grid-template-columns:1fr}}
+</style>
+<section class="wrap duo" aria-labelledby="sb-h">
+  <div class="txt-col">
+    <span class="lbl">/ How challenges work</span>
+    <h2 id="sb-h" style="margin-top:10px">Send it. See who answers.</h2>
+    <p>Your video and the challenge go out together, in iMessage, WhatsApp or anywhere. Nobody needs to follow anyone.</p>
+    <ol class="steps">
+      <li><span class="lbl">01</span>Publish your set and tap Challenge a friend.</li>
+      <li><span class="lbl">02</span>They open it in REP and film their own. Free account, no fees.</li>
+      <li><span class="lbl">03</span>Results and videos arrive on the scoreboard, live.</li>
+    </ol>
+  </div>
+  <div>
+    <div class="board" aria-label="Example scoreboard, updating">
+      <header><span class="lbl">Push-ups · Medium · 20 reps</span><span class="lbl"><b>●</b> Live</span></header>
+      <ol id="board"></ol>
+      <div class="foot"><span class="lbl">Example. Names are made up.</span><span class="lbl">Self-reported</span></div>
     </div>
   </div>
 </section>
 
 <style>
-.feat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.6vw,18px);margin-top:clamp(36px,4vw,56px)}
-.fc{background:#f4f3ef;color:#101010;border-radius:22px;padding:18px;min-height:300px;display:flex;flex-direction:column}
-.fc .top{display:flex;justify-content:space-between;align-items:center}
-.fc .top span:first-child{font-size:12px;border:1px solid #d7d5cf;border-radius:99px;padding:5px 10px}
-.fc h3{font:600 clamp(24px,2.4vw,32px)/1 "Archivo",sans-serif;margin-top:auto;padding-top:40px}
-.fc p{font-size:14px;color:#55534e;margin-top:12px}
-@media(max-width:960px){.feat{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){.feat{grid-template-columns:1fr}.fc{min-height:220px}}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule)}
+.plans>div{padding:28px 28px 32px 0;display:grid;gap:14px;align-content:start}
+.plans>div+div{border-left:1px solid var(--rule);padding-left:28px}
+.plans h2{font-size:clamp(34px,4vw,56px)}
+.plans .price{font:300 clamp(40px,4.2vw,60px)/1 "Space Grotesk",sans-serif}
+.plans .price small{display:block;font:400 14px/1.4 "Inter",sans-serif;color:var(--mute);margin-top:10px}
+.plans ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--rule)}
+.plans li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px;color:var(--soft)}
+@media(max-width:860px){.plans{grid-template-columns:1fr}.plans>div+div{border-left:0;border-top:1px solid var(--rule);padding-left:0}}
 </style>
-<section class="band">
-  <div class="wrap">
-    <div class="head">
-      <h2 class="title">What REP <br><span class="ar">→</span> does for you</h2>
-      <p>Not a tracker, not a social feed. It makes your training look good.</p>
-    </div>
-    <div class="feat">
-      <article class="fc"><div class="top"><span>Counting</span><span class="go lime" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M6 4h6v6"/></svg></span></div><h3>Counts your reps</h3><p>It follows your body through the clip, on your phone. Holds start when you settle.</p></article>
-      <article class="fc"><div class="top"><span>Graphics</span><span class="go lime" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M6 4h6v6"/></svg></span></div><h3>Draws the graphics</h3><p>Broadcast-style numbers, weight and exercise, timed to every rep.</p></article>
-      <article class="fc"><div class="top"><span>Challenges</span><span class="go lime" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M6 4h6v6"/></svg></span></div><h3>Starts a challenge</h3><p>Send your video and a challenge. Friends answer on one scoreboard.</p></article>
-      <article class="fc"><div class="top"><span>Privacy</span><span class="go lime" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M6 4h6v6"/></svg></span></div><h3>Stays on your phone</h3><p>Only challenge videos leave it, seen only by the people taking part.</p></article>
-    </div>
+<section class="wrap" id="pro" aria-labelledby="pro-h">
+  <div class="plans">
+    <div><span class="lbl">/ Plans</span><h2 id="pro-h">Free to make. Pro to own it.</h2><p class="lbl" style="margin-top:6px">Planned prices in US dollars. Cancel anytime in your Apple ID settings.</p></div>
+    <div><span class="lbl">Free</span><p class="price">$0<small>Everything to film, count and challenge.</small></p><ul><li>Rep and hold counting</li><li>Quiet and Ring styles</li><li>Challenges and scoreboards</li><li>Small REP mark on videos</li></ul></div>
+    <div><span class="lbl"><b>●</b> REP Pro</span><p class="price">$39.99<small>a year, first week free. Or $6.99 a month.</small></p><ul><li>No REP mark</li><li>Bold, Bar and Tally styles</li><li>Saved templates</li><li>Everything in Free</li></ul></div>
   </div>
 </section>
 
 <style>
-.panel{position:relative;border-radius:clamp(22px,3vw,36px);overflow:hidden;min-height:clamp(420px,46vw,600px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px;align-items:end;padding:clamp(18px,3vw,36px);isolation:isolate}
-.panel>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.panel::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(10,10,10,.75),rgba(10,10,10,.1) 60%)}
-.panel .small{margin-top:16px;max-width:26em;font-size:16px}
-.sb{background:rgba(16,16,16,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:8px 18px 14px}
-.sb header{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #333;font-size:13px;color:var(--mute)}
-.sb ol{list-style:none;margin:0;padding:0}
-.sb li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;min-height:46px;border-bottom:1px solid #2a2a2a}
-.sb li:last-child{border:0}
-.sb .r{font:400 13px/1 "IBM Plex Mono",monospace;color:var(--mute)}
-.sb .v{font:400 16px/1 "IBM Plex Mono",monospace;white-space:nowrap}
-.sb .me .v{color:var(--lime)}
-@media(max-width:820px){.panel{grid-template-columns:1fr}.panel::before{background:linear-gradient(180deg,rgba(10,10,10,.2),rgba(10,10,10,.8))}}
+.end{padding-block:clamp(80px,10vw,160px) clamp(48px,6vw,88px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:end}
+.end h2{font-size:clamp(44px,6.6vw,104px);line-height:.98}
+.end .side{display:grid;gap:20px;justify-items:start}
+.end .side p{color:var(--soft);max-width:24em}
+@media(max-width:860px){.end{grid-template-columns:1fr}}
 </style>
-<section class="band" id="challenges">
-  <div class="wrap">
-    <div class="panel">
-      <img src="assets/muscleup.jpg" alt="Muscle-up on a bar">
-      <div>
-        <h2 class="title">Send it. <br><span class="ar">→</span> See who answers.</h2>
-        <p class="small">Your video and the challenge go out together, in any chat. Friends take it on in REP and every result lands on one scoreboard. Sending is free; taking part needs a free account.</p>
-      </div>
-      <div>
-        <div class="sb">
-          <header><span>Muscle-ups · Medium</span><span>Scoreboard</span></header>
-          <ol>
-            <li><span class="r">1</span><span>Maya</span><span class="v">8 reps</span></li>
-            <li class="me"><span class="r">2</span><span>You</span><span class="v">6 reps</span></li>
-            <li><span class="r">3</span><span>Alex</span><span class="v">5 reps</span></li>
-          </ol>
-        </div>
-        <p class="small" style="margin-top:8px;color:#c8c8c8">Example; names are made up. Results are self-reported.</p>
-      </div>
-    </div>
-  </div>
+<section class="wrap end" id="get" aria-labelledby="end-h">
+  <h2 id="end-h">Your next set is your first video.</h2>
+  <div class="side"><span class="lbl">/ Coming to the App Store</span><p>REP is in testing on iPhone. Want in early? Write to ob@olivierboulais.ca and we'll send you an invite.</p><a class="box" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta</a></div>
 </section>
+</main>
 
 <style>
-.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule);margin-top:clamp(32px,4vw,48px)}
-.plan{padding:28px 0;display:grid;gap:14px}
-.plan+.plan{border-left:1px solid var(--rule);padding-left:clamp(20px,4vw,48px)}
-.plan h3{font:600 15px/1 "Archivo",sans-serif;text-transform:uppercase}
-.plan .price{font:300 clamp(40px,4.4vw,60px)/1 "IBM Plex Mono",monospace}
-.plan .price small{font:400 15px/1.4 "Manrope",sans-serif;color:var(--mute);display:block;margin-top:10px}
-.plan ul{list-style:none;padding:0;margin:0;display:grid;gap:8px;color:var(--soft)}
-@media(max-width:700px){.plans{grid-template-columns:1fr}.plan+.plan{border-left:0;border-top:1px solid var(--rule);padding-left:0}}
+.ft{border-top:1px solid var(--rule)}
+.ft .wrap{display:grid;grid-template-columns:minmax(0,6fr) repeat(3,minmax(0,2fr));gap:28px;padding-block:40px 28px}
+.ft h4{margin:0 0 12px;font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute)}
+.ft ul{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:14px}
+.ft a{text-decoration:none;color:var(--soft)}
+.ft a:hover{color:var(--ink)}
+.ft .base{grid-column:1/-1;display:flex;justify-content:space-between;border-top:1px solid var(--rule);padding-top:20px}
+@media(max-width:700px){.ft .wrap{grid-template-columns:1fr 1fr}.ft .wrap>div:first-child{grid-column:1/-1}}
 </style>
-<section class="band" id="pro">
+<footer class="ft">
   <div class="wrap">
-    <div class="head">
-      <h2 class="title">Free to make. <br><span class="ar">→</span> Pro to own it.</h2>
-      <p>Planned prices in US dollars. Cancel anytime in your Apple ID settings.</p>
-    </div>
-    <div class="plans">
-      <div class="plan"><h3>Free</h3><p class="price">$0<small>Film, count and challenge.</small></p><ul><li>Rep and hold counting</li><li>Quiet and Ring styles</li><li>Challenges and the scoreboard</li><li>Small REP mark on videos</li></ul></div>
-      <div class="plan"><h3>REP Pro</h3><p class="price">$39.99<small>a year, first week free. Or $6.99 a month.</small></p><ul><li>No REP mark</li><li>Bold, Bar and Tally styles</li><li>Saved templates</li><li>Everything in Free</li></ul></div>
-    </div>
-  </div>
-</section>
-
-<style>
-.end{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:end}
-.end .ready{font:500 clamp(18px,1.8vw,24px)/1.1 "Archivo",sans-serif;color:var(--mute);grid-column:1/-1}
-.end .disp{text-align:right}
-.end .disp span{color:var(--mute);font-size:.42em;margin-bottom:.15em}
-.end .row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:20px}
-.end a.get{display:inline-flex;align-items:center;gap:12px;font-size:17px;text-decoration:underline;text-underline-offset:5px}
-.seal{width:clamp(110px,12vw,150px);aspect-ratio:1;animation:spin 24s linear infinite}
-.seal text{font:500 11px "Archivo",sans-serif;fill:#cfcfcf;text-transform:uppercase}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:600px){.end{grid-template-columns:1fr}.seal{display:none}.end .disp{text-align:left}}
-</style>
-<section class="band" id="get">
-  <div class="wrap end">
-    <p class="ready">Ready for <br>your next set?</p>
-    <svg class="seal" viewBox="0 0 120 120" aria-hidden="true"><defs><path id="c" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs><text><textPath href="#c">Train · Create · Publish · Challenge ·</textPath></text><g fill="none" stroke="#d9fa72" stroke-width="2.4" stroke-linecap="round"><circle cx="49" cy="60" r="2.4" fill="#d9fa72"/><circle cx="57" cy="60" r="2.4" fill="#d9fa72"/><circle cx="65" cy="60" r="2.4" fill="#d9fa72"/><path d="M74 51v18"/></g></svg>
-    <h2 class="disp"><span>Coming soon on iPhone</span>Make it look good</h2>
-    <div class="row">
-      <p class="small">REP is in testing. Want in early? Write to ob@olivierboulais.ca</p>
-      <a class="get" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta <span class="go lime"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12 12 4M6 4h6v6"/></svg></span></a>
-    </div>
-  </div>
-</section>
-
-<footer class="band foot">
-  <div class="wrap">
-    <a class="mark" href="#top">REP</a>
-    <nav aria-label="Footer"><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="mailto:ob@olivierboulais.ca">Contact</a></nav>
-    <small>© 2026 REP</small>
+    <div><a class="logo" href="#top">REP<sup>®</sup></a><p class="lbl" style="margin-top:12px;max-width:26em">Make your training look as good as it feels.</p></div>
+    <div><h4>Product</h4><ul><li><a href="#demo">Demo</a></li><li><a href="#challenges">Challenges</a></li><li><a href="#pro">Pro</a></li></ul></div>
+    <div><h4>Help</h4><ul><li><a href="support.html">Support</a></li><li><a href="mailto:ob@olivierboulais.ca">Contact</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul></div>
+    <div class="base"><span class="lbl">© 2026 REP</span><span class="lbl">iPhone · iOS 17+</span></div>
   </div>
 </footer>
+
+<script>
+{
+const L = 12;
+const EX = [
+  {name:"Push-ups", img:"assets/pushups.jpg", period:1.05, target:20, w:""},
+  {name:"Kettlebell swings", img:"assets/swings.jpg", period:1.3, target:15, w:"24 kg"},
+  {name:"Rowing", img:"assets/rowing.jpg", period:1.7, target:10, w:""}
+];
+const STYLES = ["Quiet","Ring","Bold","Bar","Tally"];
+const COLOURS = [["White","#f4f4f2"],["Lime","#d9fa72"],["Sand","#d2a26f"],["Sky","#8fa3c8"],["Sage","#a9be9a"]];
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ex = EX[0], style = "Quiet", t = 0, playing = !still, last = 0, shown = -1;
+const $ = id => document.getElementById(id);
+const img = $("dimg"), gfx = $("gfx"), track = $("track"), head = $("head"), tm = $("tm"), play = $("play");
+const reps = () => { const r = []; for (let x = .9; x < L - .2; x += ex.period) r.push(x); return r; };
+let R = reps();
+
+function chips(el, items, cur, on) {
+  el.innerHTML = items.map(v => `<button class="chip" aria-pressed="${v === cur}">${v}</button>`).join("");
+  [...el.children].forEach((b, i) => b.onclick = () => { on(items[i]); chips(el, items, items[i], on); });
+}
+function ticks() {
+  track.querySelectorAll(".tk").forEach(n => n.remove());
+  R.forEach(r => { const d = document.createElement("i"); d.className = "tk"; d.style.left = (r / L * 100) + "%"; track.insertBefore(d, head); });
+}
+function draw(n) {
+  const p = Math.min(1, n / ex.target), label = ex.name.toUpperCase();
+  if (style === "Quiet") gfx.innerHTML = `<div class="gq"><b>${n}</b><i>REPS</i><i>${label}</i></div>`;
+  if (style === "Ring") gfx.innerHTML = `<div class="gr"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="2.4"/><circle cx="20" cy="20" r="17" fill="none" stroke="var(--g)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="${106.8 * (1 - p)}"/></svg><b>${n}</b></div>`;
+  if (style === "Bold") gfx.innerHTML = `<div class="gb">${n}<small>${ex.name}${ex.w ? " · " + ex.w : ""}</small></div>`;
+  if (style === "Bar") gfx.innerHTML = `<div class="gbar"><span>${n} / ${ex.target} ${label}</span><div><i style="width:${p * 100}%"></i></div></div>`;
+  if (style === "Tally") {
+    let h = "";
+    for (let g = 0; g < Math.ceil(n / 5); g++) {
+      const k = Math.min(5, n - g * 5); let d = "";
+      for (let j = 0; j < Math.min(k, 4); j++) d += `M${5 + j * 8} 4v36`;
+      if (k === 5) d += "M1 34 31 10";
+      h += `<svg viewBox="0 0 32 44"><path d="${d}" stroke="var(--g)" stroke-width="3" stroke-linecap="round" fill="none"/></svg>`;
+    }
+    gfx.innerHTML = `<div class="gt">${h}</div>`;
+  }
+}
+function render() {
+  const n = R.filter(r => r <= t).length;
+  if (n !== shown) {
+    if (n > shown && shown >= 0 && playing) { img.classList.add("beat"); setTimeout(() => img.classList.remove("beat"), 180); }
+    draw(n); shown = n;
+  }
+  head.style.left = (t / L * 100) + "%";
+  track.querySelectorAll(".tk").forEach((k, i) => k.classList.toggle("on", R[i] <= t));
+  tm.textContent = "0:" + String(Math.floor(t)).padStart(2, "0");
+  track.setAttribute("aria-valuenow", t.toFixed(1));
+}
+function loop(now) {
+  if (playing) { t += Math.min(.1, (now - last) / 1000); if (t > L) { t = 0; shown = -1; } render(); }
+  last = now; requestAnimationFrame(loop);
+}
+function setPlaying(v) {
+  playing = v;
+  play.setAttribute("aria-label", v ? "Pause" : "Play");
+  play.innerHTML = v ? '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/></svg>' : '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 1.5v11l9.5-5.5z"/></svg>';
+}
+function seek(e) { const b = track.getBoundingClientRect(); t = Math.max(0, Math.min(L, (e.clientX - b.left) / b.width * L)); render(); }
+track.addEventListener("pointerdown", e => { setPlaying(false); track.setPointerCapture(e.pointerId); seek(e); });
+track.addEventListener("pointermove", e => { if (track.hasPointerCapture(e.pointerId)) seek(e); });
+track.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { setPlaying(false); t = Math.max(0, Math.min(L, t + (e.key === "ArrowRight" ? .5 : -.5))); render(); e.preventDefault(); } });
+play.onclick = () => setPlaying(!playing);
+
+chips($("ex"), EX.map(e => e.name), ex.name, v => { ex = EX.find(e => e.name === v); img.src = ex.img; img.alt = ex.name; $("dtag").textContent = ex.name; R = reps(); ticks(); shown = -1; t = playing ? 0 : 9.5; render(); });
+chips($("st"), STYLES, style, v => { style = v; shown = -1; render(); });
+const co = $("co");
+co.innerHTML = COLOURS.map(([n, c], i) => `<button class="sw" style="background:${c}" aria-label="${n}" aria-pressed="${i === 0}"></button>`).join("");
+[...co.children].forEach((b, i) => b.onclick = () => { document.documentElement.style.setProperty("--g", COLOURS[i][1]); [...co.children].forEach((x, j) => x.setAttribute("aria-pressed", String(i === j))); });
+setPlaying(playing); ticks(); t = playing ? 0 : 9.5; render();
+requestAnimationFrame(n => { last = n; loop(n); });
+
+const CH = [["pullups","Pull-ups","Strength","3 · 8 · 15 reps"],["deadhang","Dead hang","Holds","0:30 · 1:00 · 2:00"],["ropes","Battle ropes","Cardio","0:30 · 1:00 · 1:30"],["lunges","Lunges","Strength","10 · 20 · 40 reps"],["plank","Plank","Holds","1:00 · 2:00 · 3:00"],["backsquat","Back squat","Strength","3 · 5 · 8 reps"],["handstand","Handstand","Holds","0:10 · 0:30 · 1:00"],["burpees","Burpees","Cardio","10 · 25 · 50 reps"],["sled","Sled push","Cardio","0:20 · 0:40 · 1:00"],["wallballs","Wall balls","Cardio","20 · 35 · 50 reps"]];
+const rail = $("rail");
+rail.innerHTML = CH.map(([f, n, c, l]) => `<a href="#get" draggable="false"><div class="im"><img src="assets/${f}.jpg" alt="${n}" loading="lazy"></div><span class="lbl">${c} / ${l}</span><h3>${n}</h3></a>`).join("");
+$("prev").onclick = () => rail.scrollBy({left: -rail.clientWidth * .7, behavior: "smooth"});
+$("next").onclick = () => rail.scrollBy({left: rail.clientWidth * .7, behavior: "smooth"});
+let dx = null, sx = 0, moved = false;
+rail.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") return; dx = e.clientX; sx = rail.scrollLeft; moved = false; });
+addEventListener("pointermove", e => { if (dx === null) return; if (Math.abs(e.clientX - dx) > 4) { moved = true; rail.classList.add("drag"); } rail.scrollLeft = sx - (e.clientX - dx); });
+addEventListener("pointerup", () => { dx = null; rail.classList.remove("drag"); });
+rail.addEventListener("click", e => { if (moved) { e.preventDefault(); moved = false; } }, true);
+
+const board = $("board");
+const START = [["You", 20, true], ["Alex", 17]];
+const ARRIVALS = [["Maya", 23], ["Sam", 12], ["Jo", 21]];
+let list = START.slice(), step = 0;
+function paint(fresh) {
+  const before = new Map([...board.children].map(li => [li.dataset.k, li.getBoundingClientRect().top]));
+  list.sort((a, b) => b[1] - a[1]);
+  board.innerHTML = list.map((r, i) => `<li data-k="${r[0]}" class="${r[2] ? "me" : ""}${r[0] === fresh ? " new" : ""}"><span class="lbl">${i + 1}</span><span class="n">${r[0]}</span><span class="v">${r[1]} reps</span></li>`).join("");
+  [...board.children].forEach(li => {
+    const b = before.get(li.dataset.k), a = li.getBoundingClientRect().top;
+    if (!li.animate) return;
+    if (b === undefined) li.animate([{opacity: 0, transform: "translateY(10px)"}, {opacity: 1, transform: "none"}], {duration: 500, easing: "ease-out"});
+    else if (b !== a) li.animate([{transform: `translateY(${b - a}px)`}, {transform: "none"}], {duration: 600, easing: "cubic-bezier(.2,.8,.2,1)"});
+  });
+}
+if (still) { list = START.concat(ARRIVALS); paint(); }
+else {
+  paint();
+  setInterval(() => {
+    if (step < ARRIVALS.length) { list.push(ARRIVALS[step]); paint(ARRIVALS[step][0]); step++; }
+    else { list = START.slice(); step = 0; board.innerHTML = ""; paint(); }
+  }, 2600);
+}
+}
+</script>
 </body>
 </html>
