@@ -438,7 +438,10 @@ struct StudioScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(LookStyle.available(forChallenge: result.senderValue != nil)) { s in
-                        Chip(title: s.title, selected: look.style == s, small: true) { look.style = s }
+                        let locked = s.isPro && !Pro.shared.unlocked
+                        Chip(title: s.title, selected: look.style == s, small: true, locked: locked) {
+                            if locked { app.offerPro(.styles) } else { look.style = s }
+                        }
                     }
                 }
             }
@@ -848,7 +851,9 @@ struct MakingScreen: View {
     private func make() async {
         failed = nil
         progress = 0
-        guard let p = store.project(id: projectID) else { return }
+        guard var p = store.project(id: projectID) else { return }
+        // Free videos carry the small REP mark; Pro videos go out clean.
+        p.exportSettings.includeWatermark = !Pro.shared.isPro
         await exporter.export(p, media: store.media)
         switch exporter.state {
         case .finished(let url):
@@ -933,7 +938,25 @@ struct ReadyScreen: View {
                             .frame(maxWidth: .infinity, minHeight: 52).overlay(Capsule().stroke(Theme.text))
                     }
                 }
+                if Pro.shared.isAvailable && !Pro.shared.isPro {
+                    Button { app.offerPro(.watermark) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles").foregroundStyle(Theme.guide)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Remove the REP mark").font(AppFont.ui(15)).foregroundStyle(Theme.text)
+                                Text("Try REP Pro free for a week").font(AppFont.ui(13)).foregroundStyle(Theme.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                        }
+                        .padding(14)
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.rule))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
                 Button("Save as template") {
+                    guard Pro.shared.unlocked else { app.offerPro(.templates); return }
                     templateName = "\(project?.result?.exercise ?? "My") · \(project?.look?.style.title ?? "Quiet")"
                     naming = true
                 }
@@ -943,6 +966,15 @@ struct ReadyScreen: View {
         }
         .bareScreen()
         .task { await postToScoreboard() }
+        .task {
+            // Joined through a friend's challenge: offer Pro once, after their first video.
+            let key = "rep.sawFirstVideoPaywall"
+            guard UserDefaults.standard.bool(forKey: "rep.joinedByChallenge"), !UserDefaults.standard.bool(forKey: key),
+                  Pro.shared.isAvailable, !Pro.shared.isPro else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            UserDefaults.standard.set(true, forKey: key)
+            app.offerPro(.firstVideo)
+        }
         .alert("Save as template", isPresented: $naming) {
             TextField("Name", text: $templateName)
             Button("Cancel", role: .cancel) {}

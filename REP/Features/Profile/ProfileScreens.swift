@@ -114,7 +114,7 @@ struct ProfileScreen: View {
 
                 group("Account") {
                     row("person.crop.circle", "Account info") { app.push(.settings(.account)) }
-                    row("star", "Membership", detail: "Free") { app.push(.settings(.membership)) }
+                    row("star", "Membership", detail: Pro.shared.isPro ? "Pro" : "Free") { app.push(.settings(.membership)) }
                 }
                 group("App") {
                     row("slider.horizontal.3", "Preferences") { app.push(.settings(.preferences)) }
@@ -332,29 +332,59 @@ struct AccountPage: View {
 }
 
 struct MembershipPage: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+    @State private var restoring = false
+    private var pro: Pro { .shared }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             card {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("CURRENT PLAN").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
-                    Text("Free").font(AppFont.ui(28, .light))
-                    Text("Make and share videos, count reps, take and send challenges.").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
+                    Text(pro.isPro ? "REP Pro" : "Free").font(AppFont.ui(28, .light))
+                    Text(pro.isPro ? "Every style, clean videos and templates."
+                                   : "Make and share videos, count reps, take and send challenges.")
+                        .font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 }
                 .padding(16)
             }
             .padding(.top, 8)
-            Text("REP PRO · COMING SOON").font(AppFont.ui(12)).foregroundStyle(Theme.secondary).padding(.top, 28).padding(.bottom, 8)
+            Text(pro.isPro ? "INCLUDED" : "REP PRO").font(AppFont.ui(12)).foregroundStyle(Theme.secondary).padding(.top, 28).padding(.bottom, 8)
             card {
-                ForEach(["No REP mark on your videos", "More graphic styles and colours", "Before & after comparisons", "Unlimited templates"], id: \.self) { perk in
+                ForEach(Pro.perks, id: \.text) { perk in
                     HStack(spacing: 12) {
-                        Image(systemName: "checkmark").font(.system(size: 13)).foregroundStyle(Theme.guide)
-                        Text(perk).font(AppFont.ui(16))
+                        Image(systemName: perk.icon).font(.system(size: 14, weight: .light)).frame(width: 20)
+                        Text(perk.text).font(AppFont.ui(16))
                         Spacer()
                     }
                     .padding(.horizontal, 16).frame(height: 48)
                 }
             }
-            note("Pro isn't on sale yet. Everything in REP is free while it's in testing.")
+            VStack(spacing: 10) {
+                if pro.isPro {
+                    OutlineButton(title: "Manage subscription") {
+                        if let url = URL(string: "https://apps.apple.com/account/subscriptions") { openURL(url) }
+                    }
+                } else if pro.isAvailable {
+                    CreamButton(title: "Try REP Pro free") { app.offerPro(.membership) }
+                }
+                if pro.isAvailable {
+                    Button(restoring ? "Restoring…" : "Restore purchases") {
+                        Task {
+                            restoring = true
+                            let found = (try? await pro.restore()) == true
+                            restoring = false
+                            app.say(found ? "REP Pro restored" : "No REP Pro subscription on this Apple ID")
+                        }
+                    }
+                    .font(AppFont.ui(15)).foregroundStyle(Theme.secondary).buttonStyle(.plain)
+                }
+            }
+            .padding(.top, 20)
+            if !pro.isAvailable {
+                note("Pro isn't on sale in this test build. Everything is unlocked while REP is in testing.")
+            }
         }
     }
 }
@@ -613,6 +643,8 @@ enum Legal {
 
     Challenges. Results in challenges are self-reported. REP doesn't verify them.
 
+    REP Pro. A subscription through the App Store, with a free week on the yearly plan. It renews automatically until you cancel in Settings › Apple ID › Subscriptions, at least 24 hours before the renewal date. Payment and refunds are handled by Apple.
+
     What you share. You own your videos. By sending one in a challenge you let REP store it and show it to the people in that challenge. Only share videos of yourself or of people who agreed to it. No nudity, harassment, hate, violence or anything illegal: REP has zero tolerance for it, removes reported content within 24 hours and closes the accounts that post it.
 
     Testing. REP is in testing. Features may change, and it may have bugs. It's provided as it is, without warranties.
@@ -636,6 +668,8 @@ enum Legal {
     Challenge links. A link holds the challenge, your result and your first name. Anyone with the link can read those, but only people taking part can see the videos.
 
     Reporting and blocking. You can report a challenge video or block a person from its scoreboard. Reports are reviewed, and blocked people's results and videos are hidden from you.
+
+    Purchases. Apple handles payment for REP Pro. REP uses RevenueCat to know whether you have Pro: it gets your REP account ID and your purchase history, never your card details.
 
     What REP doesn't collect. No health data, no contacts, no location, no advertising identifiers. REP has no ads and doesn't sell data.
 

@@ -17,9 +17,22 @@ struct REPApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.cream)
                 .task { await ScreenshotSetup.apply(store: store, app: app, session: session, shelf: shelf) }
-                // Installed from a challenge link: show the challenge once they're through the intro.
+                .task {
+                    Pro.shared.start()
+                    await Pro.shared.identify(Backend.shared.userID)
+                }
                 .onChange(of: app.phase) { _, phase in
-                    if phase == .main, store.incomingChallenge != nil { app.push(.received) }
+                    guard phase == .main else { return }
+                    if store.incomingChallenge != nil {
+                        // Came for a friend's challenge: straight to it. Pro is offered after their first video.
+                        UserDefaults.standard.set(true, forKey: "rep.joinedByChallenge")
+                        app.push(.received)
+                    } else if !UserDefaults.standard.bool(forKey: "rep.sawWelcomePaywall"),
+                              UserDefaults.standard.string(forKey: "REPScreen") == nil, Pro.shared.isAvailable {
+                        // Came looking for REP: offer Pro once, with a free week. "Not now" is always there.
+                        UserDefaults.standard.set(true, forKey: "rep.sawWelcomePaywall")
+                        app.offerPro(.onboarding)
+                    }
                 }
                 .onOpenURL { url in
                     // Challenge links are untrusted: decoded and validated by the codec.
@@ -82,6 +95,8 @@ enum ScreenshotSetup {
         case "challenge": signIn(); app.tab = .challenges; app.push(.challenge("dead-hang"))
         case "received":
             signIn(); store.incomingChallenge = ChallengePayload.demo; app.push(.received)
+        case "paywall":
+            signIn(); app.paywall = .onboarding
         default: break
         }
     }

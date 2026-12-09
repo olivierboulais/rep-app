@@ -63,6 +63,14 @@ final class AppModel {
 
     var phase: Phase = .splash
     var tab: Tab = .home
+    /// REP Pro's paywall, when open.
+    var paywall: PaywallReason?
+
+    /// Opens the paywall, unless you're already Pro or it isn't on sale in this build.
+    func offerPro(_ reason: PaywallReason) {
+        guard Pro.shared.isAvailable, !Pro.shared.isPro else { return }
+        paywall = reason
+    }
     var path: [Route] = []
     var toast: String?
     /// Opens the Photos picker.

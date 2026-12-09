@@ -62,6 +62,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
         run: |
           set -o pipefail
           ASC_KEY_ID=$(cat "$RUNNER_TEMP/keys/key_id"); ASC_ISSUER_ID=$(cat "$RUNNER_TEMP/keys/issuer_id")
@@ -75,8 +76,9 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            SUPABASE_URL="$SUPABASE_URL" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            SUPABASE_URL="$SUPABASE_URL" SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" REVENUECAT_API_KEY="$REVENUECAT_API_KEY" \
             | tail -n 60
+          if [ -z "$REVENUECAT_API_KEY" ]; then echo "::warning::No REVENUECAT_API_KEY secret: Pro isn't for sale in this build"; fi
           if [ -z "$SUPABASE_URL" ]; then echo "::warning::No SUPABASE_URL secret: this build shares challenges by link only"; fi
 
       - name: Add entitlements to the archive

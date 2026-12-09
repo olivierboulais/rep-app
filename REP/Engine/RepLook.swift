@@ -5,6 +5,11 @@ import CoreText
 // MARK: - Model
 
 /// The three graphic styles (design canvas F13).
+extension LookStyle {
+    /// Styles that come with REP Pro.
+    var isPro: Bool { self == .bold || self == .bar || self == .tally }
+}
+
 enum LookStyle: String, Codable, CaseIterable, Identifiable {
     case quiet, ring, bold, bar, tally, challenge
 

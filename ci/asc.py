@@ -2,6 +2,7 @@
 
   python3 ci/asc.py invite EMAIL FIRST LAST   # invite a TestFlight tester to the team
   python3 ci/asc.py status                    # list testers, groups and recent builds
+  python3 ci/asc.py subscriptions             # create REP Pro (yearly with a free week, monthly)
 
 Reads ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 from the environment.
 """
@@ -25,9 +26,14 @@ def token():
 
 S = requests.Session()
 S.headers["Authorization"] = "Bearer " + token()
+_signed = time.time()
 
 
 def call(method, path, **kw):
+    global _signed
+    if time.time() - _signed > 600:  # tokens last 15 minutes
+        S.headers["Authorization"] = "Bearer " + token()
+        _signed = time.time()
     r = S.request(method, API + path, **kw)
     if r.status_code >= 400:
         print(f"{method} {path} -> {r.status_code}")
@@ -136,6 +142,93 @@ def crashes():
         print("\n".join(keep[:80]) if keep else "\n".join(lines[:120]))
 
 
+# --- REP Pro subscriptions -------------------------------------------------
+
+PLANS = [
+    # product id, name, period, US price, free trial
+    ("rep_pro_yearly", "REP Pro Yearly", "ONE_YEAR", "39.99", "ONE_WEEK"),
+    ("rep_pro_monthly", "REP Pro Monthly", "ONE_MONTH", "6.99", None),
+]
+
+
+def all_pages(path, params=None):
+    out, url, params = [], path, dict(params or {}, limit=200)
+    while url:
+        r = call("GET", url, params=params) if not url.startswith("http") else S.get(url).json()
+        if not r:
+            break
+        out += r.get("data", [])
+        nxt = (r.get("links") or {}).get("next")
+        url, params = (nxt, None) if nxt else (None, None)
+    return out
+
+
+def subscriptions():
+    aid = app_id()
+    groups = call("GET", f"/apps/{aid}/subscriptionGroups") or {"data": []}
+    group = next((g for g in groups["data"] if g["attributes"]["referenceName"] == "REP Pro"), None)
+    if not group:
+        group = call("POST", "/subscriptionGroups", json={"data": {"type": "subscriptionGroups",
+            "attributes": {"referenceName": "REP Pro"},
+            "relationships": {"app": {"data": {"type": "apps", "id": aid}}}}})["data"]
+        call("POST", "/subscriptionGroupLocalizations", json={"data": {"type": "subscriptionGroupLocalizations",
+            "attributes": {"name": "REP Pro", "locale": "en-US"},
+            "relationships": {"subscriptionGroup": {"data": {"type": "subscriptionGroups", "id": group["id"]}}}}})
+        print("Created subscription group REP Pro")
+    gid = group["id"]
+    existing = {s["attributes"]["productId"]: s for s in (call("GET", f"/subscriptionGroups/{gid}/subscriptions") or {"data": []})["data"]}
+
+    for pid, name, period, usd, trial in PLANS:
+        sub = existing.get(pid)
+        if not sub:
+            r = call("POST", "/subscriptions", json={"data": {"type": "subscriptions",
+                "attributes": {"name": name, "productId": pid, "subscriptionPeriod": period, "groupLevel": 1, "familySharable": False},
+                "relationships": {"group": {"data": {"type": "subscriptionGroups", "id": gid}}}}})
+            if not r:
+                print(f"Couldn't create {pid}"); continue
+            sub = r["data"]
+            call("POST", "/subscriptionLocalizations", json={"data": {"type": "subscriptionLocalizations",
+                "attributes": {"name": "REP Pro", "description": "Every style, clean videos and templates.", "locale": "en-US"},
+                "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sub["id"]}}}}})
+            print(f"Created {pid}")
+        sid = sub["id"]
+
+        # Price: the US price, and Apple's matching price in every other country.
+        priced = all_pages(f"/subscriptions/{sid}/prices", {"include": "territory"})
+        if not priced:
+            points = all_pages(f"/subscriptions/{sid}/pricePoints", {"filter[territory]": "USA"})
+            usa = next((p for p in points if p["attributes"]["customerPrice"] == usd), None)
+            if not usa:
+                print(f"No {usd} USD price point for {pid}"); continue
+            eq = all_pages(f"/subscriptionPricePoints/{usa['id']}/equalizations", {"include": "territory"})
+            for point in [usa] + eq:
+                call("POST", "/subscriptionPrices", json={"data": {"type": "subscriptionPrices",
+                    "attributes": {"preserveCurrentPrice": False},
+                    "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sid}},
+                                      "subscriptionPricePoint": {"data": {"type": "subscriptionPricePoints", "id": point["id"]}}}}})
+            print(f"{pid}: priced in {1 + len(eq)} countries (US ${usd})")
+
+        # Sold everywhere the App Store is.
+        territories = [t["id"] for t in all_pages("/territories")]
+        call("POST", "/subscriptionAvailabilities", json={"data": {"type": "subscriptionAvailabilities",
+            "attributes": {"availableInNewTerritories": True},
+            "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sid}},
+                              "availableTerritories": {"data": [{"type": "territories", "id": t} for t in territories]}}}})
+
+        # Free week on the yearly plan, in every country.
+        if trial:
+            offers = all_pages(f"/subscriptions/{sid}/introductoryOffers")
+            if not offers:
+                for t in territories:
+                    call("POST", "/subscriptionIntroductoryOffers", json={"data": {"type": "subscriptionIntroductoryOffers",
+                        "attributes": {"duration": trial, "offerMode": "FREE_TRIAL", "numberOfPeriods": 1},
+                        "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sid}},
+                                          "territory": {"data": {"type": "territories", "id": t}}}}})
+                print(f"{pid}: free {trial.lower().replace('_', ' ')} in {len(territories)} countries")
+        state = (call("GET", f"/subscriptions/{sid}") or {}).get("data", {}).get("attributes", {}).get("state")
+        print(f"{pid}: {state}")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "invite":
@@ -144,5 +237,7 @@ if __name__ == "__main__":
         add_internal(*sys.argv[2:5])
     elif cmd == "crashes":
         crashes()
+    elif cmd == "subscriptions":
+        subscriptions()
     elif cmd == "status":
         status()

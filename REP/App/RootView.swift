@@ -73,6 +73,7 @@ struct MainShell: View {
         .overlay(alignment: .bottom) {
             if app.path.isEmpty { GlassTabBar().padding(.bottom, 8) }
         }
+        .fullScreenCover(item: $app.paywall) { PaywallScreen(reason: $0) }
         .overlay {
             if importing {
                 ZStack {

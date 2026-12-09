@@ -119,11 +119,16 @@ struct Chip: View {
     let title: String
     let selected: Bool
     var small = false
+    /// Shows a small lock: a Pro option on a free account.
+    var locked = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            HStack(spacing: 5) {
+                Text(title)
+                if locked { Image(systemName: "lock.fill").font(.system(size: 10)).accessibilityLabel("Pro") }
+            }
                 .font(AppFont.ui(small ? 14 : 15))
                 .foregroundStyle(selected ? Theme.ink : Theme.text)
                 .padding(.horizontal, small ? 12 : 16)

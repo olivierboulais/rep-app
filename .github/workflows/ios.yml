@@ -73,6 +73,7 @@ jobs:
           shot challenges 6
           shot challenge 6
           shot received 6
+          shot paywall 6
           xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "REP"' --style compact > results/app.log 2>&1 || true
 
       - name: Build a simulator app for the browser (Appetize)
