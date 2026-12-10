@@ -69,8 +69,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 @media(max-width:900px){.hero{grid-template-columns:1fr}.hero .sub{grid-template-columns:1fr}.hero .ctas{justify-self:start}}
 .demo{display:grid;gap:14px;justify-items:center}
 .ph{position:relative;width:min(100%,340px);aspect-ratio:9/18.5;border-radius:44px;overflow:hidden;background:#000;border:1px solid #2c2c2c;box-shadow:0 40px 80px -40px #000,inset 0 0 0 6px #000}
-.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.ph img.beat{transform:scale(1.045)}
+.ph video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
 .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 22%,transparent 55%,rgba(0,0,0,.55));pointer-events:none}
 .ph .notch{position:absolute;top:12px;left:50%;width:92px;height:26px;margin-left:-46px;border-radius:20px;background:#000;z-index:3}
 .ph .tag{position:absolute;top:50px;left:18px;z-index:2;font:500 11px/1 "Inter",sans-serif;background:rgba(0,0,0,.45);padding:7px 10px;border-radius:99px}
@@ -113,10 +112,10 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
     </div>
   </div>
   <div class="demo" id="demo" aria-label="Live demo of REP's rep counter">
-    <div class="ph"><div class="notch"></div><img id="dimg" src="assets/pushups.jpg" alt="Push-ups"><span class="tag" id="dtag">Push-ups</span><div class="gfx" id="gfx"></div></div>
+    <div class="ph"><div class="notch"></div><video id="dimg" src="assets/ropes.mp4" poster="assets/ropes-poster.jpg" muted playsinline loop autoplay preload="auto" aria-label="Battle ropes"></video><span class="tag" id="dtag">Battle ropes</span><div class="gfx" id="gfx"></div></div>
     <div class="scrub">
       <button class="play" id="play" aria-label="Pause"></button>
-      <div class="track" id="track" role="slider" tabindex="0" aria-label="Video time" aria-valuemin="0" aria-valuemax="12"><div class="head" id="head"></div></div>
+      <div class="track" id="track" role="slider" tabindex="0" aria-label="Video time" aria-valuemin="0" aria-valuemax="13"><div class="head" id="head"></div></div>
       <span class="lbl mono" id="tm">0:00</span>
     </div>
     <div class="ctrl">
@@ -349,20 +348,19 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 
 <script>
 {
-const L = 12;
+// Rep times below are what REP's counter found in each clip.
 const EX = [
-  {name:"Push-ups", img:"assets/pushups.jpg", period:1.05, target:20, w:""},
-  {name:"Kettlebell swings", img:"assets/swings.jpg", period:1.3, target:15, w:"24 kg"},
-  {name:"Rowing", img:"assets/rowing.jpg", period:1.7, target:10, w:""}
+  {name:"Battle ropes", vid:"ropes", len:13, target:20, w:"", R:[.4,1.06,1.75,2.21,2.93,3.58,4.16,4.9,5.4,6.15,6.68,7.32,7.95,8.55,9.22,9.8,10.46,11.27,11.75,12.58]},
+  {name:"Pull-ups", vid:"pullups", len:12, target:7, w:"", R:[.45,2.2,3.89,5.56,7.3,9.11,10.79]}
 ];
+let L = EX[0].len;
 const STYLES = ["Quiet","Ring","Bold","Bar","Tally"];
 const COLOURS = [["White","#f4f4f2"],["Lime","#d9fa72"],["Sand","#d2a26f"],["Sky","#8fa3c8"],["Sage","#a9be9a"]];
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let ex = EX[0], style = "Quiet", t = 0, playing = !still, last = 0, shown = -1;
 const $ = id => document.getElementById(id);
 const img = $("dimg"), gfx = $("gfx"), track = $("track"), head = $("head"), tm = $("tm"), play = $("play");
-const reps = () => { const r = []; for (let x = .9; x < L - .2; x += ex.period) r.push(x); return r; };
-let R = reps();
+let R = ex.R;
 
 function chips(el, items, cur, on) {
   el.innerHTML = items.map(v => `<button class="chip" aria-pressed="${v === cur}">${v}</button>`).join("");
@@ -392,7 +390,6 @@ function draw(n) {
 function render() {
   const n = R.filter(r => r <= t).length;
   if (n !== shown) {
-    if (n > shown && shown >= 0 && playing) { img.classList.add("beat"); setTimeout(() => img.classList.remove("beat"), 180); }
     draw(n); shown = n;
   }
   head.style.left = (t / L * 100) + "%";
@@ -401,26 +398,28 @@ function render() {
   track.setAttribute("aria-valuenow", t.toFixed(1));
 }
 function loop(now) {
-  if (playing) { t += Math.min(.1, (now - last) / 1000); if (t > L) { t = 0; shown = -1; } render(); }
+  if (playing) { const v = img.currentTime || 0; if (v < t - 1) shown = -1; t = Math.min(L, v); render(); }
   last = now; requestAnimationFrame(loop);
 }
 function setPlaying(v) {
   playing = v;
+  if (v) img.play().catch(() => {}); else img.pause();
   play.setAttribute("aria-label", v ? "Pause" : "Play");
   play.innerHTML = v ? '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="2" y="1" width="3.5" height="12" rx="1"/><rect x="8.5" y="1" width="3.5" height="12" rx="1"/></svg>' : '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 1.5v11l9.5-5.5z"/></svg>';
 }
-function seek(e) { const b = track.getBoundingClientRect(); t = Math.max(0, Math.min(L, (e.clientX - b.left) / b.width * L)); render(); }
+function seek(e) { const b = track.getBoundingClientRect(); t = Math.max(0, Math.min(L, (e.clientX - b.left) / b.width * L)); img.currentTime = t; render(); }
 track.addEventListener("pointerdown", e => { setPlaying(false); track.setPointerCapture(e.pointerId); seek(e); });
 track.addEventListener("pointermove", e => { if (track.hasPointerCapture(e.pointerId)) seek(e); });
-track.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { setPlaying(false); t = Math.max(0, Math.min(L, t + (e.key === "ArrowRight" ? .5 : -.5))); render(); e.preventDefault(); } });
+track.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { setPlaying(false); t = Math.max(0, Math.min(L, t + (e.key === "ArrowRight" ? .5 : -.5))); img.currentTime = t; render(); e.preventDefault(); } });
 play.onclick = () => setPlaying(!playing);
 
-chips($("ex"), EX.map(e => e.name), ex.name, v => { ex = EX.find(e => e.name === v); img.src = ex.img; img.alt = ex.name; $("dtag").textContent = ex.name; R = reps(); ticks(); shown = -1; t = playing ? 0 : 9.5; render(); });
+chips($("ex"), EX.map(e => e.name), ex.name, v => { ex = EX.find(e => e.name === v); img.src = `assets/${ex.vid}.mp4`; img.poster = `assets/${ex.vid}-poster.jpg`; img.setAttribute("aria-label", ex.name); $("dtag").textContent = ex.name; R = ex.R; L = ex.len; track.setAttribute("aria-valuemax", L); ticks(); shown = -1; t = playing ? 0 : L * .8; img.currentTime = t; if (playing) img.play().catch(() => {}); render(); });
 chips($("st"), STYLES, style, v => { style = v; shown = -1; render(); });
 const co = $("co");
 co.innerHTML = COLOURS.map(([n, c], i) => `<button class="sw" style="background:${c}" aria-label="${n}" aria-pressed="${i === 0}"></button>`).join("");
 [...co.children].forEach((b, i) => b.onclick = () => { document.documentElement.style.setProperty("--g", COLOURS[i][1]); [...co.children].forEach((x, j) => x.setAttribute("aria-pressed", String(i === j))); });
-setPlaying(playing); ticks(); t = playing ? 0 : 9.5; render();
+img.addEventListener("loadedmetadata", () => { if (!playing) img.currentTime = t; });
+setPlaying(playing); ticks(); t = playing ? 0 : L * .8; img.currentTime = t; render();
 requestAnimationFrame(n => { last = n; loop(n); });
 
 const CH = [["pullups","Pull-ups","Strength","3 · 8 · 15 reps"],["deadhang","Dead hang","Holds","0:30 · 1:00 · 2:00"],["ropes","Battle ropes","Cardio","0:30 · 1:00 · 1:30"],["lunges","Lunges","Strength","10 · 20 · 40 reps"],["plank","Plank","Holds","1:00 · 2:00 · 3:00"],["backsquat","Back squat","Strength","3 · 5 · 8 reps"],["handstand","Handstand","Holds","0:10 · 0:30 · 1:00"],["burpees","Burpees","Cardio","10 · 25 · 50 reps"],["sled","Sled push","Cardio","0:20 · 0:40 · 1:00"],["wallballs","Wall balls","Cardio","20 · 35 · 50 reps"]];
