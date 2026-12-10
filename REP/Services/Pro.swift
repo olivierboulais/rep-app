@@ -12,7 +12,7 @@ final class Pro {
 
     /// What a free account gets, and what Pro adds. Shown on the paywall.
     static let perks: [(icon: String, text: String)] = [
-        ("infinity", "Unlimited videos (free is 2 a month)"),
+        ("infinity", "Unlimited videos (free is 2 to try it)"),
         ("drop", "No REP mark on your videos"),
         ("square.stack.3d.up", "Every graphic style: Bold, Bar and Tally"),
         ("bookmark", "Save your looks as templates"),
@@ -39,8 +39,9 @@ final class Pro {
         return k
     }
     var isAvailable: Bool { Self.apiKey != nil }
-    /// Pro features open: you're Pro, or Pro isn't for sale in this build (testing).
-    var unlocked: Bool { isPro || !isAvailable }
+    /// Pro features open: you're Pro, Pro isn't for sale in this build (testing),
+    /// or you're making your first video, which gets everything in Pro.
+    var unlocked: Bool { isPro || !isAvailable || FreeQuota.isFirstVideo(nil) }
 
     func start() {
         guard !configured, let key = Self.apiKey else { return }

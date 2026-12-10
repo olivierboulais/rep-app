@@ -344,7 +344,7 @@ struct MembershipPage: View {
                     Text("CURRENT PLAN").font(AppFont.ui(11)).foregroundStyle(Theme.secondary)
                     Text(pro.isPro ? "REP Pro" : "Free").font(AppFont.ui(28, .light))
                     Text(pro.isPro ? "Unlimited videos, every style, clean videos and templates."
-                                   : "2 videos a month, challenges included. Answering a friend's challenge is always free.")
+                                   : "2 videos to try REP, challenges included. Answering a friend's challenge is always free.")
                         .font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
                 }
                 .padding(16)
@@ -514,7 +514,7 @@ struct HelpPage: View {
         ("Where are my videos?", "Finished videos are in Your videos on Home. Tap Save video to put a copy in Photos."),
         ("How do challenges work?", "Make a video, tap Challenge a friend and send the link. Your friend pastes it on the Challenges tab, films their attempt, and sends theirs back. Results are self-reported."),
         ("Why is there a REP mark on my video?", "Free videos carry a small REP mark. REP Pro will remove it."),
-        ("How many videos can I make for free?", "2 new videos a month, and they can be challenges. Answering a friend's challenge is always free. Editing and publishing a video again doesn't count twice. REP Pro is unlimited."),
+        ("How many videos can I make for free?", "2, and they can be challenges. Your first one gets everything in Pro. Answering a friend's challenge is always free. Publishing a video again after an edit doesn't count twice. REP Pro is unlimited."),
     ]
 
     var body: some View {

@@ -774,11 +774,15 @@ struct PreviewScreen: View {
     /// Answering a friend's challenge doesn't use a free video.
     private var isReply: Bool { result.senderValue != nil }
 
-    /// "1 of 2 free videos left this month", on the free plan.
+    /// "1 of 2 free videos left", on the free version.
     private var quotaLine: String? {
-        guard FreeQuota.applies, !isReply, !FreeQuota.counted().contains(projectID.uuidString) else { return nil }
+        guard FreeQuota.applies else { return nil }
+        if isReply { return "Answering a challenge is free" }
+        guard !FreeQuota.counted().contains(projectID.uuidString) else { return nil }
         let left = FreeQuota.remaining()
-        return left == 0 ? "No free videos left this month" : "\(left) of \(FreeQuota.perMonth) free videos left this month"
+        if left == 0 { return "No free videos left" }
+        return FreeQuota.isFirstVideo(projectID) ? "Free video 1 of \(FreeQuota.allowance), with everything in Pro"
+                                                : "\(left) of \(FreeQuota.allowance) free videos left"
     }
 
     var body: some View {
@@ -868,8 +872,10 @@ struct MakingScreen: View {
         failed = nil
         progress = 0
         guard var p = store.project(id: projectID) else { return }
-        // Free videos carry the small REP mark; Pro videos go out clean.
-        p.exportSettings.includeWatermark = !Pro.shared.isPro
+        // Free videos carry the small REP mark; Pro videos and your first free video go out clean.
+        let reply = p.result?.senderValue != nil
+        p.exportSettings.includeWatermark = Pro.shared.isAvailable && !Pro.shared.isPro
+            && !FreeQuota.isFirstVideo(projectID, isReply: reply)
         await exporter.export(p, media: store.media)
         switch exporter.state {
         case .finished(let url):
@@ -882,7 +888,7 @@ struct MakingScreen: View {
                 return
             }
             store.update(projectID) { $0.publishedAt = Date() }
-            FreeQuota.record(projectID, isReply: p.result?.senderValue != nil)
+            FreeQuota.record(projectID, isReply: reply)
             if let r = p.result, let id = r.challengeID, let item = ChallengeItem.find(id) {
                 store.recordAttempt(challenge: item.linkChallenge, result: r.value, projectID: projectID)
             }

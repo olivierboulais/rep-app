@@ -511,12 +511,12 @@ function chat() { msgs.forEach(m => m.classList.remove("in")); msgs.forEach((m, 
 if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(chat, 7500); }
 
 // Plans: Free / Pro, yearly / monthly, and the same video on each
-const ROWS = [["Videos a month", "2", "Unlimited"], ["Answer friends\u2019 challenges", 1, 1], ["Rep and hold counting", 1, 1], ["Quiet and Ring styles", 1, 1], ["Challenges and scoreboards", 1, 1], ["Bold, Bar and Tally styles", 0, 1], ["Saved templates", 0, 1], ["No REP mark on videos", 0, 1]];
+const ROWS = [["Videos", "2", "Unlimited"], ["Answer friends\u2019 challenges", 1, 1], ["Rep and hold counting", 1, 1], ["Quiet and Ring styles", 1, 1], ["Challenges and scoreboards", 1, 1], ["Bold, Bar and Tally styles", 0, 1], ["Saved templates", 0, 1], ["No REP mark on videos", 0, 1]];
 let tier = "pro", bill = "year";
 function plans() {
   $("cmp").innerHTML = ROWS.map(([f, a, b]) => `<tr><td>${f}</td><td class="${typeof a === "string" ? "txt" : a ? "yes" : "no"}${tier === "free" ? " on" : ""}">${typeof a === "string" ? a : ""}</td><td class="${typeof b === "string" ? "txt" : b ? "yes" : "no"}${tier === "pro" ? " on" : ""}">${typeof b === "string" ? b : ""}</td></tr>`).join("");
   $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
-  $("psub").textContent = tier === "free" ? "2 videos a month" : bill === "year" ? "a year · first week free" : "a month";
+  $("psub").textContent = tier === "free" ? "2 videos to try it" : bill === "year" ? "a year · first week free" : "a month";
   $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
   $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0;
   [...$("tier").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tier)));
