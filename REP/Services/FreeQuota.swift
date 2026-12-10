@@ -3,13 +3,12 @@ import Foundation
 /// The free plan's allowance: 2 new videos each calendar month, challenges
 /// included. Answering a friend's challenge is always free (that's how REP
 /// spreads), and publishing the same video again after an edit counts once.
-@MainActor
 enum FreeQuota {
     static let perMonth = 2
     private static let key = "rep.freeVideos"
 
     /// Is the allowance in force? Only when Pro is for sale and you're not Pro.
-    static var applies: Bool { Pro.shared.isAvailable && !Pro.shared.isPro }
+    @MainActor static var applies: Bool { Pro.shared.isAvailable && !Pro.shared.isPro }
 
     static func month(_ date: Date = .now) -> String {
         let c = Calendar.current.dateComponents([.year, .month], from: date)
