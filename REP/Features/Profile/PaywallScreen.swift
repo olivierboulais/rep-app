@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Why the paywall opened: sets its headline.
 enum PaywallReason: String, Identifiable {
-    case onboarding, firstVideo, watermark, styles, templates, membership
+    case onboarding, firstVideo, watermark, styles, templates, membership, limit
     var id: String { rawValue }
 
     var headline: String {
@@ -12,16 +12,18 @@ enum PaywallReason: String, Identifiable {
         case .watermark: return "Publish without the REP mark"
         case .styles: return "Unlock every style"
         case .templates: return "Keep your look"
+        case .limit: return "That's your \(FreeQuota.perMonth) free videos"
         }
     }
 
     var subline: String {
         switch self {
-        case .onboarding, .membership: return "REP Pro gives you every style, clean videos and templates."
-        case .firstVideo: return "Go Pro to drop the REP mark and unlock every style."
+        case .onboarding, .membership: return "REP Pro gives you unlimited videos, every style, clean videos and templates."
+        case .firstVideo: return "Go Pro for unlimited videos, no REP mark and every style."
         case .watermark: return "Pro videos go out clean, ready for your feed."
         case .styles: return "Bold, Bar and Tally, plus everything in Pro."
         case .templates: return "Save a look once and reuse it on every video."
+        case .limit: return "Go Pro to keep publishing this month. " + FreeQuota.resetLine
         }
     }
 }

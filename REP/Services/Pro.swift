@@ -12,6 +12,7 @@ final class Pro {
 
     /// What a free account gets, and what Pro adds. Shown on the paywall.
     static let perks: [(icon: String, text: String)] = [
+        ("infinity", "Unlimited videos (free is 2 a month)"),
         ("drop", "No REP mark on your videos"),
         ("square.stack.3d.up", "Every graphic style: Bold, Bar and Tally"),
         ("bookmark", "Save your looks as templates"),

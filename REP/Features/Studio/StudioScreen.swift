@@ -771,6 +771,16 @@ struct PreviewScreen: View {
     @State private var muted = false
     @State private var loaded = false
 
+    /// Answering a friend's challenge doesn't use a free video.
+    private var isReply: Bool { result.senderValue != nil }
+
+    /// "1 of 2 free videos left this month", on the free plan.
+    private var quotaLine: String? {
+        guard FreeQuota.applies, !isReply, !FreeQuota.counted().contains(projectID.uuidString) else { return nil }
+        let left = FreeQuota.remaining()
+        return left == 0 ? "No free videos left this month" : "\(left) of \(FreeQuota.perMonth) free videos left this month"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             TopBar(title: result.exercise, trailing: "Edit", trailingAction: { app.pop() }) { app.pop() }
@@ -783,9 +793,15 @@ struct PreviewScreen: View {
             CreamButton(title: "Publish →") {
                 playback.pause()
                 save()
+                guard !FreeQuota.applies || FreeQuota.allows(projectID, isReply: isReply) else {
+                    app.offerPro(.limit); return
+                }
                 app.push(.making(projectID))
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, quotaLine == nil ? 8 : 4)
+            if let quotaLine {
+                Text(quotaLine).font(AppFont.ui(13)).foregroundStyle(Theme.secondary).padding(.bottom, 8)
+            }
         }
         .bareScreen()
         .task {
@@ -866,6 +882,7 @@ struct MakingScreen: View {
                 return
             }
             store.update(projectID) { $0.publishedAt = Date() }
+            FreeQuota.record(projectID, isReply: p.result?.senderValue != nil)
             if let r = p.result, let id = r.challengeID, let item = ChallengeItem.find(id) {
                 store.recordAttempt(challenge: item.linkChallenge, result: r.value, projectID: projectID)
             }
