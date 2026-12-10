@@ -175,7 +175,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
   <div class="grid3">
     <article>
       <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="22 78 362 240" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
-      <span class="lbl"><span>/01</span></span><h3>Counts every rep</h3><p>Tracks your body. Counts each rep as it lands.</p>
+      <span class="lbl"><span>/01</span></span><h3>Counts your reps for you</h3><p>No tapping, no watch. REP follows your joints through the video, finds the move you repeat and counts every rep. It all happens on your phone.</p>
     </article>
     <article>
       <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><span class="h h1"></span><span class="h h2"></span><span class="h h3"></span><span class="h h4"></span><div class="g" id="vg"></div></div></div>
@@ -278,6 +278,8 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .cmp .yes::before{content:"✓";color:var(--lime)}
 .cmp .no::before{content:"–"}
 .cmp .txt{font:400 13px/1 "IBM Plex Mono",monospace}
+.cmp td.txt+td.txt.on,.cmp td:last-child.txt.on{color:var(--lime)}
+.cmp tr.sec td{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute);padding:28px 0 10px;border-top:0;background:none}
 .frame{position:relative;aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#000;border:1px solid #2a2a2a}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.6))}
@@ -295,7 +297,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
   <div class="price-wrap">
     <div>
       <span class="lbl">/ Plans</span>
-      <h2 id="pro-h">Free to make. Pro to own it.</h2>
+      <h2 id="pro-h">Free to try. Pro to keep going.</h2>
       <div class="ctl">
         <div class="seg" id="tier" role="group" aria-label="Plan"><button aria-pressed="false" data-v="free">Free</button><button aria-pressed="true" data-v="pro">Pro</button></div>
         <div class="seg" id="bill" role="group" aria-label="Billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
@@ -514,10 +516,10 @@ function chat() { msgs.forEach(m => m.classList.remove("in")); msgs.forEach((m, 
 if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(chat, 7500); }
 
 // Plans: Free / Pro, yearly / monthly, and the same video on each
-const ROWS = [["Videos", "2", "Unlimited"], ["Answer friends\u2019 challenges", 1, 1], ["Rep and hold counting", 1, 1], ["Quiet and Ring styles", 1, 1], ["Challenges and scoreboards", 1, 1], ["Bold, Bar and Tally styles", 0, 1], ["Saved templates", 0, 1], ["No REP mark on videos", 0, 1]];
+const ROWS = [["Videos", "2", "Unlimited"], ["Challenges you start", "2", "Unlimited"], ["Graphic styles", "2", "All 5"], ["REP mark on videos", "On", "Off"], ["Save your look as a template", 0, 1], ["In both plans"], ["Automatic rep counting", 1, 1], ["Answer friends\u2019 challenges", 1, 1], ["Scoreboards", 1, 1]];
 let tier = "pro", bill = "year";
 function plans() {
-  $("cmp").innerHTML = ROWS.map(([f, a, b]) => `<tr><td>${f}</td><td class="${typeof a === "string" ? "txt" : a ? "yes" : "no"}${tier === "free" ? " on" : ""}">${typeof a === "string" ? a : ""}</td><td class="${typeof b === "string" ? "txt" : b ? "yes" : "no"}${tier === "pro" ? " on" : ""}">${typeof b === "string" ? b : ""}</td></tr>`).join("");
+  $("cmp").innerHTML = ROWS.map(([f, a, b]) => a === undefined ? `<tr class="sec"><td colspan="3">${f}</td></tr>` : `<tr><td>${f}</td><td class="${typeof a === "string" ? "txt" : a ? "yes" : "no"}${tier === "free" ? " on" : ""}">${typeof a === "string" ? a : ""}</td><td class="${typeof b === "string" ? "txt" : b ? "yes" : "no"}${tier === "pro" ? " on" : ""}">${typeof b === "string" ? b : ""}</td></tr>`).join("");
   $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
   $("psub").textContent = tier === "free" ? "2 videos to try it" : bill === "year" ? "a year · first week free" : "a month";
   $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
