@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+<script>document.documentElement.classList.add("js")</script>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,7 +21,8 @@
    LAYOUT  laptop: 7/5 grid, headline left, phone right, ruled rows beneath; phone: headline, phone, controls */
 :root{color-scheme:dark;--bg:#0c0c0c;--bg2:#151515;--ink:#f4f4f2;--soft:#c9c9c6;--mute:#8a8a8a;--rule:#262626;--lime:#d9fa72;--g:#f4f4f2}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:64px}
+html{scroll-padding-top:96px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
 a{color:inherit}
@@ -35,31 +37,38 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .txt{text-decoration:underline;text-underline-offset:5px;font-size:15px}
 :focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.js [data-r]{opacity:0;transform:translateY(36px);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
+.js [data-r].in{opacity:1;transform:none}
+.js .px{will-change:transform}
+@media (prefers-reduced-motion:reduce){.js [data-r]{opacity:1;transform:none}}
 </style>
 </head>
 <body>
 
 <style>
-.top{position:sticky;top:0;z-index:9;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--rule)}
-.top .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:60px;gap:16px}
+.top{position:fixed;top:14px;left:0;right:0;z-index:9;pointer-events:none;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.top .bar{pointer-events:auto;margin:0 auto;width:min(calc(100% - 24px),860px);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:6px 6px 6px 22px;border-radius:999px;background:color-mix(in srgb,#141414 78%,transparent);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid #2c2c2c;box-shadow:0 18px 40px -24px #000}
 .logo{font:800 20px/1 "Archivo",sans-serif;text-decoration:none}
 .logo sup{font:400 10px/1 "IBM Plex Mono",monospace;color:var(--mute);margin-left:2px}
-.top nav{display:flex;gap:26px;font-size:14px;color:var(--soft)}
-.top nav a{text-decoration:none}
-.top nav a:hover{color:var(--ink)}
-.top .box{justify-self:end;min-height:38px;padding:0 16px;font-size:12px}
-@media(max-width:820px){.top .wrap{grid-template-columns:1fr auto}.top nav{display:none}}
+.tabs{position:relative;justify-self:center;display:flex;gap:2px;padding:4px;border-radius:999px}
+.tabs a{position:relative;z-index:1;text-decoration:none;font-size:14px;color:var(--soft);padding:9px 16px;border-radius:999px;transition:color .25s}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=true]{color:#0c0c0c}
+.tabs .pill{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:var(--ink);opacity:0;transition:transform .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.top .box{min-height:40px;padding:0 18px;font-size:12px;background:var(--ink);color:#0c0c0c;border-color:var(--ink)}
+.top .box:hover{background:var(--lime);border-color:var(--lime)}
+@media(max-width:820px){.top .bar{grid-template-columns:1fr auto}.tabs{display:none}}
 </style>
 <header class="top">
-  <div class="wrap">
+  <div class="bar">
     <a class="logo" href="#top">REP<sup>®</sup></a>
-    <nav aria-label="Sections"><a href="#demo">Product</a><a href="#challenges">Challenges</a><a href="#pro">Pro</a><a href="support.html">Support</a></nav>
+    <nav class="tabs" id="tabs" aria-label="Sections"><span class="pill" id="pill"></span><a href="#top">Demo</a><a href="#how">How it works</a><a href="#challenges">Challenges</a><a href="#pro">Pricing</a></nav>
     <a class="box" href="#get">Join the beta</a>
   </div>
 </header>
 
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);padding-block:clamp(36px,6vw,88px) clamp(28px,4vw,56px);align-items:stretch}
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);padding-block:clamp(110px,10vw,150px) clamp(28px,4vw,56px);align-items:stretch}
 .hero h1{font-size:clamp(44px,6.6vw,104px);line-height:.98}
 .hero .left{display:flex;flex-direction:column;justify-content:space-between;gap:28px}
 .hero .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -104,17 +113,17 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .sw[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
 </style>
 <main id="top">
-<section class="wrap hero" aria-labelledby="h1">
+<section class="wrap hero" id="hero" aria-labelledby="h1">
   <div class="left">
     <div class="meta"><span class="lbl">/ REP for iPhone</span></div>
-    <h1 id="h1">Record your set. We’ll count every rep.</h1>
-    <div class="sub">
+    <h1 id="h1" data-r>Record your set. We’ll count every rep.</h1>
+    <div class="sub" data-r="120">
       <p>We add the count and the graphics to your video, ready to post or send to a friend as a challenge.</p>
       <div class="ctas"><a class="box" href="#get">Join the beta</a></div>
     </div>
   </div>
-  <div class="demo" id="demo" aria-label="Live demo of REP's rep counter">
-    <div class="ph"><div class="notch"></div><video id="dimg" src="assets/ropes.mp4" poster="assets/ropes-poster.jpg" muted playsinline loop autoplay preload="auto" aria-label="Battle ropes"></video><span class="tag" id="dtag">Battle ropes</span><div class="gfx" id="gfx"></div></div>
+  <div class="demo" id="demo" data-r="200" aria-label="Live demo of REP's rep counter">
+    <div class="ph px" data-px="-36"><div class="notch"></div><video id="dimg" src="assets/ropes.mp4" poster="assets/ropes-poster.jpg" muted playsinline loop autoplay preload="auto" aria-label="Battle ropes"></video><span class="tag" id="dtag">Battle ropes</span><div class="gfx" id="gfx"></div></div>
     <div class="scrub">
       <button class="play" id="play" aria-label="Pause"></button>
       <div class="track" id="track" role="slider" tabindex="0" aria-label="Video time" aria-valuemin="0" aria-valuemax="13"><div class="head" id="head"></div></div>
@@ -130,13 +139,14 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </section>
 
 <style>
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.grid3 article{padding:28px 28px 36px 0;display:grid;gap:14px;align-content:start}
-.grid3 article+article{border-left:1px solid var(--rule);padding-left:28px}
-.grid3 h3{font-size:clamp(26px,2.6vw,36px)}
-.grid3 p{color:var(--soft);font-size:15px;max-width:30em}
-.grid3 .lbl{display:flex;justify-content:space-between}
-.viz{position:relative;aspect-ratio:4/3.4;border-radius:18px;background:var(--bg2);overflow:hidden;margin-bottom:6px}
+.feats{border-top:1px solid var(--rule)}
+.feat{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,88px);align-items:center;padding-block:clamp(56px,9vw,140px);border-bottom:1px solid var(--rule)}
+.feat:nth-child(even) .viz{order:2}
+.feat .copy{display:grid;gap:18px;align-content:center}
+.feat h3{font-size:clamp(34px,4.4vw,68px)}
+.feat p{color:var(--soft);font-size:clamp(16px,1.3vw,19px);max-width:24em}
+.feat .lbl{font-size:13px}
+.viz{position:relative;aspect-ratio:16/11;border-radius:24px;background:var(--bg2);overflow:hidden;margin-bottom:6px}
 .viz>svg{position:absolute;inset:0;width:100%;height:100%}
 .viz .cnt{position:absolute;right:16px;top:14px;text-align:right}
 .viz .cnt b{display:block;font:300 40px/1 "IBM Plex Mono",monospace;color:var(--ink)}
@@ -169,26 +179,28 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .msg .link strong{display:block;color:#0c0c0c;font-weight:500;font-size:13px}
 .msg.sys{align-self:center;max-width:none}
 .msg.sys span{display:inline-block;font:400 11px/1 "IBM Plex Mono",monospace;color:var(--lime);border:1px solid #3a3a3a;border-radius:99px;padding:7px 11px}
-@media(max-width:960px){.grid3{grid-template-columns:1fr}.grid3 article+article{border-left:0;border-top:1px solid var(--rule);padding-left:0}.viz{max-width:520px}}
+.msg{max-width:min(78%,340px)}
+@media(min-width:961px){.v2 .g .b{font-size:128px}.v2 .g .q b{font-size:68px}.v2 .g .bar{width:220px}.v1 .cnt b{font-size:64px}.v1 .cnt{right:28px;top:24px}.v3{padding:28px}}
+@media(max-width:960px){.feat{grid-template-columns:1fr;gap:22px;padding-block:44px}.feat:nth-child(even) .viz{order:0}.viz{aspect-ratio:4/3.4}}
 </style>
-<section class="wrap" aria-label="What REP does">
-  <div class="grid3">
-    <article>
-      <div class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="22 78 362 240" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
-      <span class="lbl"><span>/01</span></span><h3>We count your reps for you</h3><p>We follow your body in the video and count every rep. No tapping.</p>
+<section class="wrap" id="how" aria-label="How REP works">
+  <div class="feats">
+    <article class="feat">
+      <div data-r class="viz v1" aria-label="A figure doing push-ups, with its joints tracked and a rhythm line counting each rep"><svg id="pose" viewBox="22 78 362 240" preserveAspectRatio="xMidYMid meet"></svg><div class="cnt"><b id="pc">0</b><span class="lbl">reps</span></div></div>
+      <div class="copy px" data-px="70"><span class="lbl">/01 Count</span><h3>We count your reps for you</h3><p>We follow your body in the video and count every rep. No tapping.</p></div>
     </article>
-    <article>
-      <div class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><span class="h h1"></span><span class="h h2"></span><span class="h h3"></span><span class="h h4"></span><div class="g" id="vg"></div></div></div>
-      <span class="lbl"><span>/02</span></span><h3>Draws the graphics</h3><p>Five styles, timed to every rep.</p>
+    <article class="feat">
+      <div data-r class="viz v2" aria-label="A video frame cycling through REP's graphic styles and colours"><img src="assets/swings.jpg" alt="" loading="lazy"><div class="styles" id="vs"></div><div class="sel" id="vsel"><span class="h h1"></span><span class="h h2"></span><span class="h h3"></span><span class="h h4"></span><div class="g" id="vg"></div></div></div>
+      <div class="copy px" data-px="70"><span class="lbl">/02 Style</span><h3>Pick a look in one tap</h3><p>Five graphic styles, timed to every rep.</p></div>
     </article>
-    <article>
-      <div class="viz v3" id="chat" aria-label="A chat where a challenge is sent and a friend's score comes back">
+    <article class="feat">
+      <div data-r class="viz v3" id="chat" aria-label="A chat where a challenge is sent and a friend's score comes back">
         <div class="msg me"><div class="vid"><img src="assets/pushups.jpg" alt="" loading="lazy"><b>20</b></div></div>
         <div class="msg me"><div class="bub">20 push-ups. Your turn.<div class="link"><strong>Push-ups challenge</strong>REP · Medium · 20 reps</div></div></div>
         <div class="msg them"><div class="bub">On it.</div></div>
         <div class="msg sys"><span>● Maya posted 23 reps</span></div>
       </div>
-      <span class="lbl"><span>/03</span></span><h3>Starts a challenge</h3><p>Send it. Friends answer on one scoreboard.</p>
+      <div class="copy px" data-px="70"><span class="lbl">/03 Challenge</span><h3>Send it as a challenge</h3><p>Friends answer with their own video, on one scoreboard.</p></div>
     </article>
   </div>
 </section>
@@ -215,10 +227,10 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </style>
 <section aria-labelledby="ch-h" id="challenges">
   <div class="wrap rail-head">
-    <div><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick one. Or make your own.</h2></div>
+    <div data-r><span class="lbl">/ Challenges</span><h2 id="ch-h" style="margin-top:10px">Pick one. Or make your own.</h2></div>
     <div class="rail-nav"><span class="lbl">40+</span><button id="prev" aria-label="Previous challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4 3 8l4 4"/></svg></button><button id="next" aria-label="Next challenges"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button></div>
   </div>
-  <div class="rail" id="rail"></div>
+  <div class="rail" id="rail" data-r="120"></div>
 </section>
 
 <style>
@@ -240,7 +252,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 @media(max-width:860px){.duo{grid-template-columns:1fr}}
 </style>
 <section class="wrap duo" aria-labelledby="sb-h">
-  <div class="txt-col">
+  <div class="txt-col" data-r>
     <span class="lbl">/ How challenges work</span>
     <h2 id="sb-h" style="margin-top:10px">Send it. See who answers.</h2>
     <ol class="steps">
@@ -249,7 +261,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
       <li><span class="lbl">03</span>Scores land here.</li>
     </ol>
   </div>
-  <div>
+  <div data-r="150">
     <div class="board" aria-label="Example scoreboard, updating">
       <header><span class="lbl">Push-ups · 20 reps</span><span class="lbl"><b>●</b> Live</span></header>
       <ol id="board"></ol>
@@ -295,7 +307,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </style>
 <section class="wrap" id="pro" aria-labelledby="pro-h">
   <div class="price-wrap">
-    <div>
+    <div data-r>
       <span class="lbl">/ Plans</span>
       <h2 id="pro-h">Free to post. Pro for the full set.</h2>
       <div class="ctl">
@@ -310,7 +322,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
       </table>
       <p class="lbl" style="margin-top:14px">USD, planned. Cancel anytime.</p>
     </div>
-    <div class="frame" aria-label="The same video on Free and on Pro">
+    <div class="frame px" data-px="-50" aria-label="The same video on Free and on Pro">
       <img src="assets/backsquat.jpg" alt="Back squat" loading="lazy">
       <div class="layer" id="lf" style="opacity:0"><span class="badge">Free · 0:20</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
       <div class="layer" id="lp"><span class="badge">Pro · full set</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
@@ -319,15 +331,15 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </section>
 
 <style>
-.end{padding-block:clamp(80px,10vw,160px) clamp(48px,6vw,88px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:end}
-.end h2{font-size:clamp(44px,6.6vw,104px);line-height:.98}
-.end .side{display:grid;gap:20px;justify-items:start}
-.end .side p{color:var(--soft);max-width:24em}
-@media(max-width:860px){.end{grid-template-columns:1fr}}
+.end{padding-block:clamp(100px,12vw,200px) clamp(64px,8vw,120px);display:grid;gap:clamp(28px,3vw,44px);justify-items:start}
+.end h2{font-size:clamp(44px,7.4vw,120px);line-height:.98;max-width:12em}
+.end .side{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center}
+.end .side .box{min-height:56px;padding:0 30px;font-size:14px;background:var(--ink);color:#0c0c0c}
+.end .side .box:hover{background:var(--lime);border-color:var(--lime)}
 </style>
 <section class="wrap end" id="get" aria-labelledby="end-h">
-  <h2 id="end-h">Your next set is your first video.</h2>
-  <div class="side"><span class="lbl">/ In testing on iPhone</span><a class="box" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta</a></div>
+  <h2 id="end-h" data-r>Your next set is your first video.</h2>
+  <div class="side" data-r="150"><a class="box" href="mailto:ob@olivierboulais.ca?subject=REP%20beta">Join the beta</a><span class="lbl">/ In testing on iPhone</span></div>
 </section>
 </main>
 
@@ -530,6 +542,66 @@ function plans() {
 $("tier").onclick = e => { const b = e.target.closest("button"); if (b) { tier = b.dataset.v; plans(); } };
 $("bill").onclick = e => { const b = e.target.closest("button"); if (b) { bill = b.dataset.v; plans(); } };
 plans();
+}
+</script>
+<script>
+{
+// Motion: sections rise in as they arrive; on wide screens, layers drift at different speeds.
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+}), { rootMargin: "0px 0px -8% 0px" });
+document.querySelectorAll("[data-r]").forEach(el => { el.style.transitionDelay = (+el.dataset.r || 0) + "ms"; io.observe(el); });
+
+const px = [...document.querySelectorAll(".px")], wide = matchMedia("(min-width: 961px)");
+let queued = false;
+function drift() {
+  queued = false;
+  const on = !reduce && wide.matches, vh = innerHeight;
+  for (const el of px) {
+    if (!on) { el.style.transform = ""; continue; }
+    const r = el.parentElement.getBoundingClientRect();
+    const c = (r.top + r.height / 2 - vh / 2) / vh;
+    el.style.transform = `translate3d(0,${(c * (+el.dataset.px || 40)).toFixed(1)}px,0)`;
+  }
+  spy();
+}
+addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(drift); } }, { passive: true });
+addEventListener("resize", () => { drift(); place(); });
+
+// Floating nav: the pill slides to the section you're in, or to the tab you tap.
+const tabs = [...document.querySelectorAll("#tabs a")], pill = document.getElementById("pill");
+const target = a => document.getElementById(a.hash.slice(1) === "top" ? "hero" : a.hash.slice(1));
+let current = null, lockUntil = 0;
+function place() {
+  if (!current) { pill.style.opacity = 0; return; }
+  pill.style.opacity = 1;
+  pill.style.width = current.offsetWidth + "px";
+  pill.style.transform = `translateX(${current.offsetLeft}px)`;
+}
+function setTab(a) {
+  if (a === current) return;
+  tabs.forEach(t => t.removeAttribute("aria-current"));
+  if (a) a.setAttribute("aria-current", "true");
+  current = a; place();
+}
+function spy() {
+  if (performance.now() < lockUntil) return;
+  const line = innerHeight * .4; let hit = null;
+  for (const a of tabs) { const r = target(a)?.getBoundingClientRect(); if (r && r.top <= line && r.bottom > 0) hit = a; }
+  const pro = document.getElementById("pro").getBoundingClientRect();
+  if (hit === tabs[3] && pro.bottom < line) hit = null;
+  setTab(hit);
+}
+tabs.forEach(a => a.addEventListener("click", e => {
+  e.preventDefault();
+  setTab(a); lockUntil = performance.now() + 900;
+  const t = target(a), top = a.hash === "#top" ? 0 : t.getBoundingClientRect().top + scrollY - 96;
+  scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+  history.replaceState(null, "", a.hash);
+}));
+document.fonts?.ready.then(place);
+drift();
 }
 </script>
 </body>
