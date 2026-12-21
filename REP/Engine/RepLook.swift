@@ -597,3 +597,26 @@ enum SVGPathParser {
         return path
     }
 }
+
+extension RepResult {
+    /// Timed efforts run on a real clock, so the number and the start–end
+    /// window must agree or the counter jumps at the end. Keeps the start,
+    /// makes the number whole seconds and puts the end exactly that far after.
+    mutating func fitTimed(duration: Double) {
+        guard unit == .sec else { return }
+        let d = duration > 0 ? duration : .infinity
+        let s = max(0, min(activeStart ?? 0, d == .infinity ? .infinity : max(0, d - 1)))
+        var v = max(1, value.rounded())
+        if s + v > d { v = max(1, (d - s).rounded(.down)) }
+        activeStart = s
+        activeEnd = min(d, s + v)
+        value = v
+    }
+
+    /// Sets the window from dragged ends; the number follows it.
+    mutating func setTimedWindow(start: Double, end: Double, duration: Double) {
+        activeStart = max(0, start)
+        value = max(1, (end - max(0, start)).rounded())
+        fitTimed(duration: duration)
+    }
+}

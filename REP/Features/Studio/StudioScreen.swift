@@ -183,7 +183,10 @@ struct StudioScreen: View {
                         Text(result.unit.short).font(AppFont.ui(17)).foregroundStyle(Theme.secondary)
                     }
                 }
-                if result.unit == .sec { timingRow }
+                if result.unit == .sec {
+                    TimeRangeBar(result: $result, playback: playback)
+                    timingRow
+                }
             }
 
             countLine
@@ -316,25 +319,11 @@ struct StudioScreen: View {
     /// Start, end and clock direction on one row. Scrub, then tap Start or End.
     private var timingRow: some View {
         HStack(spacing: 8) {
-            timeButton("Start", result.activeStart ?? 0) {
-                playback.pause()
-                result.activeStart = min(playback.currentTime, (result.activeEnd ?? .infinity) - 0.5)
-            }
-            timeButton("End", result.activeEnd ?? playback.duration) {
-                playback.pause()
-                result.activeEnd = max(playback.currentTime, (result.activeStart ?? 0) + 0.5)
-            }
+            Text("The clock").font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
             Spacer(minLength: 0)
-            Button {
-                result.countUp = result.countUp == true ? nil : true
-            } label: {
-                Label(result.countUp == true ? "Up" : "Down", systemImage: result.countUp == true ? "arrow.up" : "arrow.down")
-                    .font(AppFont.ui(14)).foregroundStyle(Theme.text)
-                    .padding(.horizontal, 12).frame(height: 40)
-                    .overlay(Capsule().stroke(Theme.outline))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(result.countUp == true ? "Clock counts up" : "Clock counts down")
+            TextTabs(items: ["Counts up", "Counts down"], selection: Binding(
+                get: { result.countUp == true ? "Counts up" : "Counts down" },
+                set: { result.countUp = $0 == "Counts up" ? true : nil }), size: 14)
         }
     }
 
@@ -380,21 +369,6 @@ struct StudioScreen: View {
             }
         }
         .frame(maxWidth: .infinity)
-    }
-
-    /// Shows a time; tapping it sets it to where the video is paused.
-    private func timeButton(_ label: String, _ t: Double, set: @escaping () -> Void) -> some View {
-        Button(action: set) {
-            HStack(spacing: 6) {
-                Text(label).font(AppFont.ui(14)).foregroundStyle(Theme.secondary)
-                Text(mmss(t)).font(AppFont.mono(15))
-            }
-            .padding(.horizontal, 12).frame(height: 40)
-            .overlay(Capsule().stroke(Theme.outline))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Theme.text)
-        .accessibilityHint("Sets the \(label.lowercased()) to where the video is paused")
     }
 
     /// The look, one choice at a time: pick a tab, then a row of options.
@@ -603,7 +577,7 @@ struct StudioScreen: View {
         guard unit != result.unit else { return }
         result.unit = unit
         result.repTimes = []
-        if unit != .sec { result.activeStart = nil; result.activeEnd = nil }
+        if unit != .sec { result.activeStart = nil; result.activeEnd = nil } else { result.fitTimed(duration: playback.duration) }
         if unit == .kg || unit == .lb { detect = .idle; if result.value < 5 { result.value = 35 } }
         else { Task { await runDetection(force: true) } }
     }
@@ -611,6 +585,8 @@ struct StudioScreen: View {
     private func bump(_ dir: Double) {
         let stepSize = result.unit == .kg ? 2.5 : (result.unit == .lb ? 5 : 1)
         result.value = max(0, result.value + dir * stepSize)
+        // Timed: the end moves with the number, so the clock runs at real speed.
+        if result.unit == .sec { result.fitTimed(duration: playback.duration) }
         // Rep marks stay: the graphic still counts up and ends on this number.
     }
 
@@ -633,6 +609,8 @@ struct StudioScreen: View {
         muted = !(p.media?.audioEnabled ?? true)
         playback.load(url: url)
         playback.player.isMuted = muted
+        // Older timed projects: make the number and the window agree.
+        if result.unit == .sec, result.activeStart != nil, let d = p.media?.duration { result.fitTimed(duration: d) }
         // Challenge attempts already know the exercise.
         if result.challengeID != nil { step = 2 }
         if let st = app.studioStartStep { step = st; app.studioStartStep = nil }
@@ -663,6 +641,9 @@ struct StudioScreen: View {
             result.repTimes = s.repTimes
             result.activeStart = s.activeStart
             result.activeEnd = s.activeEnd
+            if s.unit == .sec, let a = s.activeStart, let b = s.activeEnd {
+                result.setTimedWindow(start: a, end: b, duration: playback.duration)
+            }
             if s.unit == .sec && MotionAnalyzer.holdShape(for: result.exercise) != nil { result.countUp = true }
             result.confirmed = true
             detect = .found
@@ -711,6 +692,87 @@ struct FlowLayout: Layout {
 }
 
 // MARK: - Timeline
+
+/// Timed efforts: a trim-style bar. Drag the two ends to where the effort
+/// starts and stops; the video jumps to each end so you can see it, and the
+/// number of seconds follows the window.
+struct TimeRangeBar: View {
+    @Binding var result: RepResult
+    let playback: PlaybackController
+    @State private var dragging: Int? = nil   // 0 = start, 1 = end
+
+    var body: some View {
+        let d = max(playback.duration, 0.01)
+        let a = result.activeStart ?? 0
+        let b = result.activeEnd ?? min(d, a + max(1, result.value))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(mmss(a), systemImage: "flag").labelStyle(.titleAndIcon)
+                Spacer()
+                Text("Drag the ends to where you start and stop").font(AppFont.ui(12)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                Label(mmss(b), systemImage: "flag.checkered")
+            }
+            .font(AppFont.mono(12)).foregroundStyle(Theme.soft)
+            GeometryReader { geo in
+                let w = geo.size.width
+                let x = { (t: Double) in CGFloat(t / d) * w }
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 8).fill(Theme.rule).frame(height: 40)
+                    RoundedRectangle(cornerRadius: 8).fill(Theme.guide.opacity(0.22))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.guide, lineWidth: 2))
+                        .frame(width: max(x(b) - x(a), 4), height: 40)
+                        .offset(x: x(a))
+                    Rectangle().fill(Theme.text).frame(width: 2, height: 48)
+                        .offset(x: x(playback.currentTime) - 1)
+                        .allowsHitTesting(false)
+                    handle(at: x(a), active: dragging == 0)
+                        .gesture(drag(0, width: w, duration: d))
+                        .accessibilityLabel("Start, \(mmss(a))")
+                    handle(at: x(b), active: dragging == 1)
+                        .gesture(drag(1, width: w, duration: d))
+                        .accessibilityLabel("End, \(mmss(b))")
+                }
+                .frame(height: 48)
+            }
+            .frame(height: 48)
+        }
+        .onAppear {
+            if result.activeStart == nil { result.fitTimed(duration: playback.duration) }
+        }
+    }
+
+    private func handle(at x: CGFloat, active: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(Theme.guide)
+            .frame(width: 22, height: 48)
+            .overlay(Capsule().fill(Theme.ink.opacity(0.55)).frame(width: 3, height: 18))
+            .scaleEffect(active ? 1.12 : 1)
+            .contentShape(Rectangle().inset(by: -12))
+            .offset(x: x - 11)
+            .animation(.easeOut(duration: 0.15), value: active)
+    }
+
+    private func drag(_ which: Int, width w: CGFloat, duration d: Double) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { g in
+                if dragging != which { dragging = which; playback.pause(); UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+                let t = Double(min(max(g.location.x / w, 0), 1)) * d
+                var a = result.activeStart ?? 0, b = result.activeEnd ?? d
+                if which == 0 { a = min(t, b - 1) } else { b = max(t, a + 1) }
+                result.activeStart = max(0, a)
+                result.activeEnd = min(d, b)
+                result.value = max(1, (result.activeEnd! - result.activeStart!).rounded())
+                playback.seek(to: which == 0 ? result.activeStart! : result.activeEnd!)
+            }
+            .onEnded { _ in
+                // Snap so the clock ticks whole seconds and ends exactly on the number.
+                result.setTimedWindow(start: result.activeStart ?? 0, end: result.activeEnd ?? d, duration: d)
+                dragging = nil
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+    }
+}
 
 /// Scrubber with rep ticks and the working-time band.
 struct Timeline: View {

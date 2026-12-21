@@ -181,3 +181,34 @@ struct SeededGenerator: RandomNumberGenerator {
         return state
     }
 }
+
+final class TimedClockTests: XCTestCase {
+    func testWindowAndNumberAgreeSoTheClockNeverJumps() {
+        var r = RepResult(exercise: "Plank", value: 9, unit: .sec)
+        r.activeStart = 2.4; r.activeEnd = 10.7   // 8.3 s window, typed 9
+        r.fitTimed(duration: 20)
+        XCTAssertEqual(r.activeEnd! - r.activeStart!, r.value, accuracy: 0.001)
+        // Counting down, every second shows for a full second and 0 lands on the end.
+        var last = r.value + 1
+        for i in 0...Int(r.value) {
+            let v = LookEvaluator.value(r, at: r.activeStart! + Double(i) + 0.01)
+            XCTAssertEqual(v, last - 1, "second \(i)")
+            last = v
+        }
+    }
+
+    func testDraggedWindowSetsTheNumber() {
+        var r = RepResult(exercise: "Dead hang", value: 30, unit: .sec)
+        r.setTimedWindow(start: 1.2, end: 9.9, duration: 15)
+        XCTAssertEqual(r.value, 9)
+        XCTAssertEqual(r.activeEnd!, 10.2, accuracy: 0.001)
+    }
+
+    func testWindowStaysInsideTheClip() {
+        var r = RepResult(exercise: "Plank", value: 60, unit: .sec)
+        r.activeStart = 5
+        r.fitTimed(duration: 20)
+        XCTAssertEqual(r.value, 15)
+        XCTAssertEqual(r.activeEnd!, 20, accuracy: 0.001)
+    }
+}
