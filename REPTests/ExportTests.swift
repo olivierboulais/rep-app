@@ -119,6 +119,17 @@ final class ExportTests: XCTestCase {
         try? FileManager.default.removeItem(at: out)
     }
 
+    func testFreeVideoKeepsOnlyPartOfTheClip() async throws {
+        let asset = try await adopt(testClip("landscape-bright.mp4"))
+        var project = QuickDraft.newProject(asset: asset)
+        project.exportSettings.clipStart = 0.5
+        project.exportSettings.clipLength = 1
+        let out = try await ExportService().render(project, sourceURL: media.url(for: asset.fileName), includeAudio: false)
+        let seconds = try await AVURLAsset(url: out).load(.duration).seconds
+        XCTAssertEqual(seconds, 1, accuracy: 0.15)
+        try? FileManager.default.removeItem(at: out)
+    }
+
     func testRotatedPhoneClipKeepsItsOrientation() async throws {
         let source = try testClip("portrait-rotated.mov")
         let asset = try await adopt(source)

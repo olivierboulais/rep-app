@@ -770,19 +770,21 @@ struct PreviewScreen: View {
     @State private var result = RepResult()
     @State private var muted = false
     @State private var loaded = false
+    @State private var duration: Double = 0
+    @State private var askLength = false
 
-    /// Answering a friend's challenge doesn't use a free video.
     private var isReply: Bool { result.senderValue != nil }
 
-    /// "1 of 2 free videos left", on the free version.
+    /// Free version: over 20 seconds needs Pro, except the first video.
+    private var limited: Bool {
+        FreeQuota.applies && !FreeQuota.isFirstVideo(projectID, isReply: isReply) && FreeQuota.isTooLong(duration)
+    }
+
     private var quotaLine: String? {
         guard FreeQuota.applies else { return nil }
-        if isReply { return "Answering a challenge is free" }
-        guard !FreeQuota.counted().contains(projectID.uuidString) else { return nil }
-        let left = FreeQuota.remaining()
-        if left == 0 { return "No free videos left" }
-        return FreeQuota.isFirstVideo(projectID) ? "Free video 1 of \(FreeQuota.allowance), with everything in Pro"
-                                                : "\(left) of \(FreeQuota.allowance) free videos left"
+        if FreeQuota.isFirstVideo(projectID, isReply: isReply) { return "Your first video gets everything in Pro" }
+        if limited { return "Free videos are up to 20 s. This one is \(Int(duration.rounded())) s." }
+        return nil
     }
 
     var body: some View {
@@ -797,10 +799,20 @@ struct PreviewScreen: View {
             CreamButton(title: "Publish →") {
                 playback.pause()
                 save()
-                guard !FreeQuota.applies || FreeQuota.allows(projectID, isReply: isReply) else {
-                    app.offerPro(.limit); return
-                }
+                if limited { askLength = true; return }
+                store.update(projectID) { $0.exportSettings.clipStart = nil; $0.exportSettings.clipLength = nil }
                 app.push(.making(projectID))
+            }
+            .confirmationDialog("Free videos are up to 20 seconds", isPresented: $askLength, titleVisibility: .visible) {
+                Button(FreeQuota.keepLabel(for: result, duration: duration)) {
+                    let w = FreeQuota.window(for: result, duration: duration)
+                    store.update(projectID) { $0.exportSettings.clipStart = w.start; $0.exportSettings.clipLength = w.length }
+                    app.push(.making(projectID))
+                }
+                Button("Go Pro for the full set") { app.offerPro(.limit) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("REP still counts every rep in your set.")
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, quotaLine == nil ? 8 : 4)
             if let quotaLine {
@@ -814,6 +826,7 @@ struct PreviewScreen: View {
             look = p.look ?? RepLook()
             result = p.result ?? RepResult()
             muted = !(p.media?.audioEnabled ?? true)
+            duration = p.media?.duration ?? 0
             playback.load(url: url)
             playback.player.isMuted = muted
             playback.togglePlay()
@@ -874,8 +887,15 @@ struct MakingScreen: View {
         guard var p = store.project(id: projectID) else { return }
         // Free videos carry the small REP mark; Pro videos and your first free video go out clean.
         let reply = p.result?.senderValue != nil
-        p.exportSettings.includeWatermark = Pro.shared.isAvailable && !Pro.shared.isPro
-            && !FreeQuota.isFirstVideo(projectID, isReply: reply)
+        let free = FreeQuota.applies && !FreeQuota.isFirstVideo(projectID, isReply: reply)
+        p.exportSettings.includeWatermark = free
+        // Free videos are up to 20 seconds; Pro and the first video keep the whole clip.
+        if !free {
+            p.exportSettings.clipStart = nil; p.exportSettings.clipLength = nil
+        } else if p.exportSettings.clipLength == nil, let d = p.media?.duration, FreeQuota.isTooLong(d) {
+            let w = FreeQuota.window(for: p.result, duration: d)
+            p.exportSettings.clipStart = w.start; p.exportSettings.clipLength = w.length
+        }
         await exporter.export(p, media: store.media)
         switch exporter.state {
         case .finished(let url):

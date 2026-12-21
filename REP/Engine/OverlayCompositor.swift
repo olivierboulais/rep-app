@@ -15,9 +15,12 @@ final class OverlayInstruction: NSObject, AVVideoCompositionInstructionProtocol,
     let sourceTrackID: CMPersistentTrackID
     let sourceTransform: CGAffineTransform
     let scene: OverlayScene
+    /// Where the exported part starts in the original clip, so graphics stay on clip time.
+    let timeOffset: Double
 
-    init(timeRange: CMTimeRange, sourceTrackID: CMPersistentTrackID, sourceTransform: CGAffineTransform, scene: OverlayScene) {
+    init(timeRange: CMTimeRange, sourceTrackID: CMPersistentTrackID, sourceTransform: CGAffineTransform, scene: OverlayScene, timeOffset: Double = 0) {
         self.timeRange = timeRange
+        self.timeOffset = timeOffset
         self.sourceTrackID = sourceTrackID
         self.sourceTransform = sourceTransform
         self.scene = scene
@@ -100,7 +103,7 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
 
         // v5 graphic: cached image composited on the GPU in the same pass.
         if let look = instruction.scene.look, let result = instruction.scene.result {
-            let t = request.compositionTime.seconds
+            let t = request.compositionTime.seconds + instruction.timeOffset
             let key = "\(size.width)x\(size.height)|\(LookEvaluator.value(result, at: t))|\(LookEvaluator.progress(result, at: t))"
             if key != overlayKey || overlayImage == nil {
                 overlayImage = drawLook(look, result, at: t, watermark: instruction.scene.watermark, size: size)
@@ -128,7 +131,7 @@ final class OverlayCompositor: NSObject, AVVideoCompositing, @unchecked Sendable
         ctx.translateBy(x: 0, y: CGFloat(ctx.height))
         ctx.scaleBy(x: 1, y: -1)
         let renderer = OverlayRenderer(canvasSize: CGSize(width: ctx.width, height: ctx.height))
-        renderer.draw(instruction.scene, at: request.compositionTime.seconds, in: ctx)
+        renderer.draw(instruction.scene, at: request.compositionTime.seconds + instruction.timeOffset, in: ctx)
         return output
     }
 

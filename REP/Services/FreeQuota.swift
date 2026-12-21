@@ -1,44 +1,57 @@
 import Foundation
 
-/// The free version: 2 videos in all, challenges included. The first one gets
-/// everything in Pro (no REP mark, every style) so people see what they'd pay
-/// for. Answering a friend's challenge is always free and carries the REP mark,
-/// since that's how REP spreads. Publishing the same video again counts once.
+/// The free version: unlimited videos with the REP mark, up to 20 seconds each.
+/// The first video gets everything in Pro, full length and clean, so people see
+/// what they'd pay for. Answering a friend's challenge is free like any other
+/// video, with the same 20-second limit.
 enum FreeQuota {
-    static let allowance = 2
+    static let maxSeconds: Double = 20
     private static let key = "rep.freeVideosAll"
 
-    /// Is the allowance in force? Only when Pro is for sale and you're not Pro.
+    /// Are the free limits in force? Only when Pro is for sale and you're not Pro.
     @MainActor static var applies: Bool { Pro.shared.isAvailable && !Pro.shared.isPro }
 
-    /// Video IDs counted so far.
+    /// Video IDs published so far (used to find the first one).
     static func counted(defaults: UserDefaults = .standard) -> [String] {
         defaults.stringArray(forKey: key) ?? []
     }
 
-    static func remaining(defaults: UserDefaults = .standard) -> Int {
-        max(0, allowance - counted(defaults: defaults).count)
-    }
-
-    /// May this video be published? Replies and already-counted videos always may.
-    static func allows(_ id: UUID, isReply: Bool, defaults: UserDefaults = .standard) -> Bool {
-        if isReply { return true }
-        return counted(defaults: defaults).contains(id.uuidString) || remaining(defaults: defaults) > 0
-    }
-
-    /// Is this the free first video that gets everything in Pro?
+    /// Is this the first video, the one that gets everything in Pro?
+    /// Publishing it again after an edit keeps it first. Replies never are.
     static func isFirstVideo(_ id: UUID?, isReply: Bool = false, defaults: UserDefaults = .standard) -> Bool {
         guard !isReply else { return false }
         let list = counted(defaults: defaults)
         return list.isEmpty || (id != nil && list == [id!.uuidString])
     }
 
-    /// Counts a published video.
+    /// Remembers a published video. Replies don't use up the first video.
     static func record(_ id: UUID, isReply: Bool, defaults: UserDefaults = .standard) {
         guard !isReply else { return }
         var list = counted(defaults: defaults)
         guard !list.contains(id.uuidString) else { return }
         list.append(id.uuidString)
         defaults.set(list, forKey: key)
+    }
+
+    /// Is this clip too long for the free version?
+    static func isTooLong(_ duration: Double) -> Bool { duration > maxSeconds + 0.25 }
+
+    /// The 20 seconds a free video keeps. It ends just after the last rep (or
+    /// when a timed effort ends) so the video finishes on the final number;
+    /// with nothing detected it's the first 20 seconds.
+    static func window(for result: RepResult?, duration: Double) -> (start: Double, length: Double) {
+        let len = min(maxSeconds, duration)
+        var end = len
+        if let r = result {
+            if let last = r.repTimes.max() { end = last + 0.8 }
+            else if let e = r.activeEnd { end = e + 0.5 }
+        }
+        end = min(duration, max(len, end))
+        return (max(0, end - len), len)
+    }
+
+    /// "Keep the last 20 s" or "Keep the first 20 s".
+    static func keepLabel(for result: RepResult?, duration: Double) -> String {
+        window(for: result, duration: duration).start > 0.5 ? "Keep the last 20 s (the finish)" : "Keep the first 20 s"
     }
 }

@@ -12,18 +12,18 @@ enum PaywallReason: String, Identifiable {
         case .watermark: return "Publish without the REP mark"
         case .styles: return "Unlock every style"
         case .templates: return "Keep your look"
-        case .limit: return "That's your \(FreeQuota.allowance) free videos"
+        case .limit: return "Post the full set"
         }
     }
 
     var subline: String {
         switch self {
-        case .onboarding, .membership: return "REP Pro gives you unlimited videos, every style, clean videos and templates."
-        case .firstVideo: return "That one had everything in Pro. Keep it: unlimited videos, no REP mark, every style."
+        case .onboarding, .membership: return "REP Pro gives you full-length videos, every style, no REP mark and templates."
+        case .firstVideo: return "That one had everything in Pro. Keep it: full-length videos, no REP mark, every style."
         case .watermark: return "Pro videos go out clean, ready for your feed."
         case .styles: return "Bold, Bar and Tally, plus everything in Pro."
         case .templates: return "Save a look once and reuse it on every video."
-        case .limit: return "Go Pro to keep publishing. Answering a friend's challenge stays free."
+        case .limit: return "Free videos are up to 20 seconds. Pro keeps every rep, with no REP mark."
         }
     }
 }

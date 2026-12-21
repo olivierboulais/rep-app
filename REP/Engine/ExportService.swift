@@ -45,17 +45,22 @@ final class ExportService {
             throw ExportError.noVideoTrack
         }
         let transform = try await videoTrack.load(.preferredTransform)
-        let range = CMTimeRange(start: .zero, duration: duration)
+        // Free videos keep only part of the clip; the graphic still runs on clip time.
+        let start = max(0, min(project.exportSettings.clipStart ?? 0, duration.seconds))
+        let length = min(project.exportSettings.clipLength ?? duration.seconds, duration.seconds - start)
+        let sourceRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                                      duration: CMTime(seconds: length, preferredTimescale: 600))
+        let range = CMTimeRange(start: .zero, duration: sourceRange.duration)
 
         // Build a composition so audio can be kept or dropped.
         let composition = AVMutableComposition()
         guard let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
             throw ExportError.compositionFailed
         }
-        try compVideo.insertTimeRange(range, of: videoTrack, at: .zero)
+        try compVideo.insertTimeRange(sourceRange, of: videoTrack, at: .zero)
         if includeAudio, let audioTrack = try await source.loadTracks(withMediaType: .audio).first,
            let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-            try compAudio.insertTimeRange(range, of: audioTrack, at: .zero)
+            try compAudio.insertTimeRange(sourceRange, of: audioTrack, at: .zero)
         }
 
         let renderSize = project.aspect.renderSize
@@ -65,7 +70,7 @@ final class ExportService {
         videoComposition.renderSize = renderSize
         videoComposition.frameDuration = CMTime(value: 1, timescale: project.exportSettings.fps)
         videoComposition.instructions = [OverlayInstruction(timeRange: range, sourceTrackID: compVideo.trackID,
-                                                            sourceTransform: transform, scene: scene)]
+                                                            sourceTransform: transform, scene: scene, timeOffset: start)]
 
         guard let session = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw ExportError.compositionFailed

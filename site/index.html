@@ -297,7 +297,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
   <div class="price-wrap">
     <div>
       <span class="lbl">/ Plans</span>
-      <h2 id="pro-h">Free to try. Pro to keep going.</h2>
+      <h2 id="pro-h">Free to post. Pro for the full set.</h2>
       <div class="ctl">
         <div class="seg" id="tier" role="group" aria-label="Plan"><button aria-pressed="false" data-v="free">Free</button><button aria-pressed="true" data-v="pro">Pro</button></div>
         <div class="seg" id="bill" role="group" aria-label="Billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
@@ -312,8 +312,8 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
     </div>
     <div class="frame" aria-label="The same video on Free and on Pro">
       <img src="assets/backsquat.jpg" alt="Back squat" loading="lazy">
-      <div class="layer" id="lf" style="opacity:0"><span class="badge">Free</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
-      <div class="layer" id="lp"><span class="badge">Pro</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
+      <div class="layer" id="lf" style="opacity:0"><span class="badge">Free · 0:20</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
+      <div class="layer" id="lp"><span class="badge">Pro · full set</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
     </div>
   </div>
 </section>
@@ -516,12 +516,12 @@ function chat() { msgs.forEach(m => m.classList.remove("in")); msgs.forEach((m, 
 if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(chat, 7500); }
 
 // Plans: Free / Pro, yearly / monthly, and the same video on each
-const ROWS = [["Videos", "2", "Unlimited"], ["Challenges you start", "2", "Unlimited"], ["Graphic styles", "2", "All 5"], ["REP mark on videos", "On", "Off"], ["Save your look as a template", 0, 1], ["In both plans"], ["Automatic rep counting", 1, 1], ["Answer friends\u2019 challenges", 1, 1], ["Scoreboards", 1, 1]];
+const ROWS = [["Video length", "20 s", "Full set"], ["REP mark on videos", "On", "Off"], ["Graphic styles", "2", "All 5"], ["Save your look as a template", 0, 1], ["In both plans"], ["Unlimited videos", 1, 1], ["Automatic rep counting", 1, 1], ["Send and answer challenges", 1, 1], ["Scoreboards", 1, 1]];
 let tier = "pro", bill = "year";
 function plans() {
   $("cmp").innerHTML = ROWS.map(([f, a, b]) => a === undefined ? `<tr class="sec"><td colspan="3">${f}</td></tr>` : `<tr><td>${f}</td><td class="${typeof a === "string" ? "txt" : a ? "yes" : "no"}${tier === "free" ? " on" : ""}">${typeof a === "string" ? a : ""}</td><td class="${typeof b === "string" ? "txt" : b ? "yes" : "no"}${tier === "pro" ? " on" : ""}">${typeof b === "string" ? b : ""}</td></tr>`).join("");
   $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
-  $("psub").textContent = tier === "free" ? "2 videos to try it" : bill === "year" ? "a year · first week free" : "a month";
+  $("psub").textContent = tier === "free" ? "videos up to 20 s, with the REP mark" : bill === "year" ? "a year · first week free" : "a month";
   $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
   $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0;
   [...$("tier").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tier)));

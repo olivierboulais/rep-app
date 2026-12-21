@@ -26,6 +26,9 @@ struct MediaAsset: Codable, Hashable {
 struct ExportSettings: Codable, Hashable {
     var fps: Int32 = 30
     var includeWatermark: Bool = true
+    /// Free videos keep a 20-second part of the clip. nil = the whole clip.
+    var clipStart: Double? = nil
+    var clipLength: Double? = nil
 }
 
 /// Present when a project answers or creates a challenge.
