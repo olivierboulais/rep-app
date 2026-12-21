@@ -1,0 +1,83 @@
+	 Executed 1 test, with 0 failures (0 unexpected) in 446.380 (446.383) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 1.540 (1.542) seconds
+	 Executed 18 tests, with 0 failures (0 unexpected) in 0.788 (0.792) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.004 (0.007) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.030 (0.031) seconds
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.006 (0.152) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.008 (0.346) seconds
+	 Executed 67 tests, with 0 failures (0 unexpected) in 448.884 (449.497) seconds
+	 Executed 67 tests, with 0 failures (0 unexpected) in 448.884 (449.502) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.006 (0.016) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.121 (0.123) seconds
+** TEST SUCCEEDED **
+Test Case '-[REPTests.CanvasGeometryTests testFitNineBySixteen]' passed (0.003 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testNormalizedRoundTrip]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testSamePositionOnPreviewAndExportCanvas]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testSnapToCentre]' passed (0.001 seconds).
+Test Case '-[REPTests.CanvasGeometryTests testUnitScalesFromDesignSpace]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testCustomChallengeFindsItsPhoto]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testCustomSchemeIsAccepted]' passed (0.169 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testEveryTextureIsBundled]' passed (0.095 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsGarbage]' passed (0.013 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsOtherLinks]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsOutOfRangeValues]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRejectsWrongVersion]' passed (0.139 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testReplyLinkRoundTrips]' passed (1.101 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testRoundTrip]' passed (0.001 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testScoreboardDoesNotAddTheSameReplyTwice]' passed (0.019 seconds).
+Test Case '-[REPTests.ChallengeLinkCodecTests testSharesAChallengeWithoutAResult]' passed (0.001 seconds).
+Test Case '-[REPTests.FreeQuotaTests testFirstVideoStaysFirstWhenRepublished]' passed (0.003 seconds).
+Test Case '-[REPTests.FreeQuotaTests testRepliesAreNeverTheFirstVideoAndDontUseItUp]' passed (0.001 seconds).
+Test Case '-[REPTests.FreeQuotaTests testShortClipsAreFine]' passed (0.001 seconds).
+Test Case '-[REPTests.FreeQuotaTests testWindowEndsOnTheLastRep]' passed (0.002 seconds).
+Test Case '-[REPTests.FreeQuotaTests testWindowStaysInsideTheClip]' passed (0.001 seconds).
+Test Case '-[REPTests.FreeQuotaTests testWindowWithoutRepsKeepsTheStart]' passed (0.000 seconds).
+Test Case '-[REPTests.LookExportTests testLookExportFinishesQuickly]' passed (446.380 seconds).
+Test Case '-[REPTests.QuickDraftTests testEditingASampleResultBecomesStatic]' passed (0.019 seconds).
+Test Case '-[REPTests.QuickDraftTests testOlderProjectFilesStillLoad]' passed (0.086 seconds).
+Test Case '-[REPTests.QuickDraftTests testPersonalClipStartsWithOneOverlayAndNoResult]' passed (0.001 seconds).
+Test Case '-[REPTests.QuickDraftTests testSampleClipCountsRepsWhenTheyHappen]' passed (0.001 seconds).
+Test Case '-[REPTests.QuickDraftTests testSecondsResult]' passed (0.000 seconds).
+Test Case '-[REPTests.QuickDraftTests testStudioEditsSurviveStyleAndResultChanges]' passed (0.000 seconds).
+Test Case '-[REPTests.QuickDraftTests testStudioRepMarksAreKept]' passed (0.010 seconds).
+Test Case '-[REPTests.QuickDraftTests testStyleSwitchBeforeStudioRebuildsTheOverlay]' passed (0.002 seconds).
+Test Case '-[REPTests.QuickDraftTests testTypedResultIsStaticNeverALiveCount]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testActiveWindowSkipsTheSetUp]' passed (0.019 seconds).
+Test Case '-[REPTests.RepLookTests testAdjustedTotalKeepsCountingUp]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testCountdownStartsWhenTheEffortStarts]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testFlatSignalCountsNothing]' passed (0.003 seconds).
+Test Case '-[REPTests.RepLookTests testFramesUseNormalizedCoordinates]' passed (0.008 seconds).
+Test Case '-[REPTests.RepLookTests testHoldCountsUpFromWhenItStarts]' passed (0.112 seconds).
+Test Case '-[REPTests.RepLookTests testHoldWindowSkipsGettingIntoPosition]' passed (0.411 seconds).
+Test Case '-[REPTests.RepLookTests testLabelModes]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testRepCountingOnASyntheticSignal]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testRepLandsNearTheTop]' passed (0.016 seconds).
+Test Case '-[REPTests.RepLookTests testRepsWithoutMarksShowTheTypedTotal]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testRhythmCountsShallowRepAndIgnoresSetUp]' passed (0.024 seconds).
+Test Case '-[REPTests.RepLookTests testRhythmFindsNothingInStillness]' passed (0.002 seconds).
+Test Case '-[REPTests.RepLookTests testRhythmFollowsATempoThatSlowsDown]' passed (0.096 seconds).
+Test Case '-[REPTests.RepLookTests testScrubbingBackwardMatchesPlayingForward]' passed (0.001 seconds).
+Test Case '-[REPTests.RepLookTests testWeightIsStatic]' passed (0.004 seconds).
+Test Case '-[REPTests.RepLookTests testWholePictureCountsAMovingShape]' passed (0.083 seconds).
+Test Case '-[REPTests.RepLookTests testWordmarkPathFillsItsBox]' passed (0.002 seconds).
+Test Case '-[REPTests.RepMarksTests testAddingFillsAMissedRepInTheMiddle]' passed (0.001 seconds).
+Test Case '-[REPTests.RepMarksTests testAddingGoesWhereTheClipHasRoom]' passed (0.000 seconds).
+Test Case '-[REPTests.RepMarksTests testNoStatsWhenTheCountDisagreesWithTheTicks]' passed (0.029 seconds).
+Test Case '-[REPTests.RepMarksTests testStatsGivePaceAndSetTime]' passed (0.000 seconds).
+Test Case '-[REPTests.RhythmTests testLastRepCountsWhenTheClipEndsSoonAfterIt]' passed (0.002 seconds).
+Test Case '-[REPTests.RhythmTests testRepStillUnderWayAtTheEndDoesNotCount]' passed (0.002 seconds).
+Test Case '-[REPTests.TimedClockTests testDraggedWindowSetsTheNumber]' passed (0.001 seconds).
+Test Case '-[REPTests.TimedClockTests testWindowAndNumberAgreeSoTheClockNeverJumps]' passed (0.000 seconds).
+Test Case '-[REPTests.TimedClockTests testWindowStaysInsideTheClip]' passed (0.000 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testAddAndRemoveMarksStaySorted]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testCountdownClockRoundsUp]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testCountdownIsDerivedFromVideoTime]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testRepCountCountsMarksAtOrBeforePlayhead]' passed (0.000 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testScrubbingBackwardGivesTheSameValueAsPlayingForward]' passed (0.001 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testStopwatch]' passed (0.000 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testTypedResultIsShownWhenThereAreNoMarks]' passed (0.000 seconds).
+Test Case '-[REPTests.WidgetEvaluatorTests testVisibilityWindow]' passed (0.000 seconds).
+exit=0
+Xcode 16.4
+Build version 16F6
