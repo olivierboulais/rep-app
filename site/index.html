@@ -28,7 +28,7 @@ img{max-width:100%;display:block}
 a{color:inherit}
 h1,h2,h3,p{margin:0}
 h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02;letter-spacing:0;text-wrap:balance}
-.wrap{max-width:1320px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:2000px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .lbl{font:400 12px/1.3 "IBM Plex Mono",monospace;color:var(--mute)}
 .lbl b{color:var(--lime);font-weight:400}
 .mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
@@ -69,7 +69,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(24px,4vw,64px);padding-block:clamp(110px,10vw,150px) clamp(28px,4vw,56px);align-items:stretch}
-.hero h1{font-size:clamp(44px,6.6vw,104px);line-height:.98}
+.hero h1{font-size:clamp(44px,6.2vw,144px);line-height:.98}
 .hero .left{display:flex;flex-direction:column;justify-content:space-between;gap:28px}
 .hero .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .hero .sub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:end}
@@ -271,28 +271,31 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 </section>
 
 <style>
-.price-wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(28px,5vw,80px);border-top:1px solid var(--rule);padding-top:clamp(28px,4vw,48px);align-items:start}
-.price-wrap h2{font-size:clamp(34px,4vw,56px);margin-top:10px}
+.price-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 32px;border-top:1px solid var(--rule);padding-top:clamp(56px,7vw,110px)}
+.price-head h2{font-size:clamp(34px,4.4vw,68px);margin-top:10px}
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:99px;padding:4px;gap:4px}
 .seg button{min-height:40px;padding:0 18px;border-radius:99px;border:0;background:none;color:var(--soft);font:400 14px/1 "Inter",sans-serif;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--ink);color:#0c0c0c}
 .seg button em{font-style:normal;color:var(--lime);margin-left:6px;font-size:12px}
 .seg button[aria-pressed=true] em{color:#4a5a12}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
-.big{margin-top:26px;font:300 clamp(64px,8vw,120px)/.9 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
-.big-sub{color:var(--mute);margin-top:12px;min-height:1.5em}
-.cmp{width:100%;border-collapse:collapse;margin-top:30px;font-size:15px}
-.cmp th{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute);text-align:center;padding:10px 0;width:84px}
-.cmp th:first-child{text-align:left;width:auto}
-.cmp td{border-top:1px solid var(--rule);padding:11px 0;color:var(--soft)}
-.cmp td+td{text-align:center;color:var(--mute);transition:color .3s,background .3s}
-.cmp .on{color:var(--ink);background:rgba(255,255,255,.04)}
-.cmp .yes::before{content:"✓";color:var(--lime)}
-.cmp .no::before{content:"–"}
-.cmp .txt{font:400 13px/1 "IBM Plex Mono",monospace}
-.cmp td.txt+td.txt.on,.cmp td:last-child.txt.on{color:var(--lime)}
-.cmp tr.sec td{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute);padding:28px 0 10px;border-top:0;background:none}
-.frame{position:relative;aspect-ratio:4/5;border-radius:24px;overflow:hidden;background:#000;border:1px solid #2a2a2a}
+.plans{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.05fr);gap:clamp(16px,1.6vw,24px);margin-top:clamp(28px,3vw,44px);align-items:stretch}
+.plan{display:flex;flex-direction:column;gap:22px;padding:clamp(24px,2.4vw,36px);border-radius:24px;border:1px solid var(--rule);background:#111;transition:border-color .3s,background .3s}
+.plan.pro{background:#161616;border-color:#3a3a3a}
+.plan:hover,.plan:focus-within{border-color:#555}
+.plan h3{font-size:22px;font-family:"Inter",sans-serif;font-weight:500;display:flex;align-items:center;gap:10px}
+.plan h3 em{font:400 11px/1 "IBM Plex Mono",monospace;font-style:normal;color:#0c0c0c;background:var(--lime);padding:5px 8px;border-radius:99px}
+.plan .amt{font:300 clamp(56px,5vw,84px)/.9 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.plan .per{color:var(--mute);margin-top:8px;min-height:1.5em}
+.plan .lead{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute)}
+.plan ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:15px;color:var(--soft)}
+.plan li{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
+.plan li::before{content:"✓";color:var(--lime)}
+.plan li.x::before{content:"–";color:var(--mute)}
+.plan .box{margin-top:auto;align-self:start}
+.plan.pro .box{background:var(--ink);color:#0c0c0c}
+.plan.pro .box:hover{background:var(--lime);border-color:var(--lime)}
+.frame{position:relative;aspect-ratio:4/5;align-self:stretch;min-height:100%;border-radius:24px;overflow:hidden;background:#000;border:1px solid #2a2a2a}
 .frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .frame::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.6))}
 .frame .layer{position:absolute;inset:0;z-index:2;transition:opacity .5s}
@@ -300,34 +303,51 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .frame .fq b{display:block;font:300 64px/.9 "IBM Plex Mono",monospace}
 .frame .fq i{display:block;font:400 10px/1 "IBM Plex Mono",monospace;font-style:normal;border-top:1.5px solid #fff;padding-top:7px;margin-top:8px;width:100px}
 .frame .wm{position:absolute;right:20px;bottom:22px;font:800 18px/1 "Archivo",sans-serif;color:rgba(255,255,255,.75)}
-.frame .fb{position:absolute;left:22px;bottom:20px;color:var(--lime);font:800 150px/.78 "Archivo",sans-serif}
-.frame .fb small{display:block;font:500 13px/1 "Inter",sans-serif;color:#fff;margin-top:10px}
+.frame .fq.pro{color:#e2ecc0}
+.frame .fq.pro i{border-color:#e2ecc0;width:150px}
+.frame .fq i+i{border:0;padding-top:4px;margin-top:0;opacity:.85}
+.frame .fq b{font-size:clamp(72px,7vw,112px)}
 .frame .badge{position:absolute;left:16px;top:16px;font:400 11px/1 "IBM Plex Mono",monospace;padding:7px 10px;border-radius:99px;background:rgba(0,0,0,.5);color:#ddd}
-@media(max-width:860px){.price-wrap{grid-template-columns:1fr}.frame{max-width:420px}}
+.price-foot{margin-top:18px}
+@media(max-width:1100px){.plans{grid-template-columns:1fr 1fr}.frame{grid-column:1/-1;aspect-ratio:16/10;min-height:0}}
+@media(max-width:700px){.plans{grid-template-columns:1fr}.frame{aspect-ratio:4/5}}
 </style>
 <section class="wrap" id="pro" aria-labelledby="pro-h">
-  <div class="price-wrap">
-    <div data-r>
-      <span class="lbl">/ Plans</span>
-      <h2 id="pro-h">Free to post. Pro for the full set.</h2>
-      <div class="ctl">
-        <div class="seg" id="tier" role="group" aria-label="Plan"><button aria-pressed="false" data-v="free">Free</button><button aria-pressed="true" data-v="pro">Pro</button></div>
-        <div class="seg" id="bill" role="group" aria-label="Billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
-      </div>
-      <p class="big" id="price" aria-live="polite">$39.99</p>
-      <p class="big-sub" id="psub">a year · first week free</p>
-      <table class="cmp">
-        <thead><tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
-        <tbody id="cmp"></tbody>
-      </table>
-      <p class="lbl" style="margin-top:14px">USD, planned. Cancel anytime.</p>
-    </div>
-    <div class="frame px" data-px="-50" aria-label="The same video on Free and on Pro">
+  <div class="price-head" data-r>
+    <div><span class="lbl">/ Plans</span><h2 id="pro-h">Free to post. Pro for the full set.</h2></div>
+    <div class="seg" id="bill" role="group" aria-label="Pro billing"><button aria-pressed="true" data-v="year">Yearly<em>save 52%</em></button><button aria-pressed="false" data-v="month">Monthly</button></div>
+  </div>
+  <div class="plans">
+    <article class="plan" data-plan="free" data-r tabindex="0">
+      <div><h3>Free</h3><p class="amt">$0</p><p class="per">forever</p></div>
+      <ul>
+        <li>Unlimited videos, up to 20 s each</li>
+        <li>Automatic rep counting</li>
+        <li>Quiet and Ring styles</li>
+        <li>Send and answer challenges</li>
+        <li>Scoreboards</li>
+        <li class="x">REP mark on your videos</li>
+      </ul>
+      <a class="box" href="#get">Start free</a>
+    </article>
+    <article class="plan pro" data-plan="pro" data-r="120" tabindex="0">
+      <div><h3>Pro <em>Most popular</em></h3><p class="amt" id="price">$39.99</p><p class="per" id="psub">a year · first week free</p></div>
+      <span class="lead">Everything in Free, plus</span>
+      <ul>
+        <li>Full-length videos</li>
+        <li>No REP mark</li>
+        <li>All 5 styles: Bold, Bar and Tally too</li>
+        <li>Save your look as a template</li>
+      </ul>
+      <a class="box" href="#get">Try a week free</a>
+    </article>
+    <div class="frame" data-r="240" aria-label="The same video on Free and on Pro">
       <img src="assets/backsquat.jpg" alt="Back squat" loading="lazy">
       <div class="layer" id="lf" style="opacity:0"><span class="badge">Free · 0:20</span><div class="fq"><b>5</b><i>REPS</i></div><span class="wm">REP</span></div>
-      <div class="layer" id="lp"><span class="badge">Pro · full set</span><div class="fb">5<small>Back squat · 100 kg</small></div></div>
+      <div class="layer" id="lp"><span class="badge">Pro · full set</span><div class="fq pro"><b>5</b><i>REPS</i><i>BACK SQUAT · 100 KG</i></div></div>
     </div>
   </div>
+  <p class="lbl price-foot">USD, planned. Cancel anytime.</p>
 </section>
 
 <style>
@@ -527,20 +547,20 @@ const msgs = [...document.querySelectorAll("#chat .msg")];
 function chat() { msgs.forEach(m => m.classList.remove("in")); msgs.forEach((m, i) => setTimeout(() => m.classList.add("in"), 300 + i * 1100)); }
 if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(chat, 7500); }
 
-// Plans: Free / Pro, yearly / monthly, and the same video on each
-const ROWS = [["Video length", "20 s", "Full set"], ["REP mark on videos", "On", "Off"], ["Graphic styles", "2", "All 5"], ["Save your look as a template", 0, 1], ["In both plans"], ["Unlimited videos", 1, 1], ["Automatic rep counting", 1, 1], ["Send and answer challenges", 1, 1], ["Scoreboards", 1, 1]];
-let tier = "pro", bill = "year";
+// Plans: two cards; the video beside them shows whichever plan you point at.
+let bill = "year";
 function plans() {
-  $("cmp").innerHTML = ROWS.map(([f, a, b]) => a === undefined ? `<tr class="sec"><td colspan="3">${f}</td></tr>` : `<tr><td>${f}</td><td class="${typeof a === "string" ? "txt" : a ? "yes" : "no"}${tier === "free" ? " on" : ""}">${typeof a === "string" ? a : ""}</td><td class="${typeof b === "string" ? "txt" : b ? "yes" : "no"}${tier === "pro" ? " on" : ""}">${typeof b === "string" ? b : ""}</td></tr>`).join("");
-  $("price").textContent = tier === "free" ? "$0" : bill === "year" ? "$39.99" : "$6.99";
-  $("psub").textContent = tier === "free" ? "videos up to 20 s, with the REP mark" : bill === "year" ? "a year · first week free" : "a month";
-  $("bill").style.visibility = tier === "pro" ? "visible" : "hidden";
-  $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0;
-  [...$("tier").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === tier)));
+  $("price").textContent = bill === "year" ? "$39.99" : "$6.99";
+  $("psub").textContent = bill === "year" ? "a year · first week free" : "a month";
   [...$("bill").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === bill)));
 }
-$("tier").onclick = e => { const b = e.target.closest("button"); if (b) { tier = b.dataset.v; plans(); } };
-$("bill").onclick = e => { const b = e.target.closest("button"); if (b) { bill = b.dataset.v; plans(); } };
+function show(tier) { $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0; }
+document.querySelectorAll(".plan").forEach(c => {
+  c.addEventListener("mouseenter", () => show(c.dataset.plan));
+  c.addEventListener("focusin", () => show(c.dataset.plan));
+  c.addEventListener("click", () => show(c.dataset.plan));
+});
+$("bill").onclick = e => { const b = e.target.closest("button"); if (b) { bill = b.dataset.v; plans(); show("pro"); } };
 plans();
 }
 </script>
