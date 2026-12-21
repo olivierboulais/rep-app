@@ -285,7 +285,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
 .plan:hover,.plan:focus-within{border-color:#555}
 .plan h3{font-size:22px;font-family:"Inter",sans-serif;font-weight:500;display:flex;align-items:center;gap:10px}
 .plan h3 em{font:400 11px/1 "IBM Plex Mono",monospace;font-style:normal;color:#0c0c0c;background:var(--lime);padding:5px 8px;border-radius:99px}
-.plan .amt{font:300 clamp(56px,5vw,84px)/.9 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.plan .amt{margin-top:18px;font:300 clamp(56px,5vw,84px)/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
 .plan .per{color:var(--mute);margin-top:8px;min-height:1.5em}
 .plan .lead{font:400 12px/1 "IBM Plex Mono",monospace;color:var(--mute)}
 .plan ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:15px;color:var(--soft)}
@@ -331,7 +331,7 @@ h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:300;line-height:1.02
       <a class="box" href="#get">Start free</a>
     </article>
     <article class="plan pro" data-plan="pro" data-r="120" tabindex="0">
-      <div><h3>Pro <em>Most popular</em></h3><p class="amt" id="price">$39.99</p><p class="per" id="psub">a year · first week free</p></div>
+      <div><h3>Pro <em id="ptag">First week free</em></h3><p class="amt" id="price">$39.99</p><p class="per" id="psub">a year, about $3.33 a month</p></div>
       <span class="lead">Everything in Free, plus</span>
       <ul>
         <li>Full-length videos</li>
@@ -551,7 +551,8 @@ if (still) msgs.forEach(m => m.classList.add("in")); else { chat(); setInterval(
 let bill = "year";
 function plans() {
   $("price").textContent = bill === "year" ? "$39.99" : "$6.99";
-  $("psub").textContent = bill === "year" ? "a year · first week free" : "a month";
+  $("psub").textContent = bill === "year" ? "a year, about $3.33 a month" : "a month, cancel anytime";
+  $("ptag").textContent = bill === "year" ? "First week free" : "Monthly";
   [...$("bill").children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === bill)));
 }
 function show(tier) { $("lf").style.opacity = tier === "free" ? 1 : 0; $("lp").style.opacity = tier === "pro" ? 1 : 0; }
